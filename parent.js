@@ -145,15 +145,58 @@
 
       <section class="card goal-card">
         <div class="goal-head">
-          <div class="goal-title">🤝 Εβδομαδιαίος Στόχος: ${st.realReward || '4 ώρες στον υπολογιστή!'}</div>
+          <div class="goal-title">🔥 Μικρός Στόχος: ${st.realReward || '4 ώρες στον υπολογιστή!'}</div>
           <span class="ac-badge" style="color:${streak >= 7 ? '#a3e635' : '#fde68a'}">
             ${streak >= 7 ? '✅ Κερδήθηκε!' : `${streak} / 7 ημέρες`}
           </span>
         </div>
-        <div style="font-size:0.84rem;color:#cbd5e1">
-          Ασπίδες Streak: <strong>${st.shields || 0}</strong> • Νομίσματα: <strong>${st.coins || 0}</strong> • Διαμάντια: <strong>${st.gems || 0}</strong> • Εκκρεμή λάθη («Ρεβάνς»): <strong>${revengeCount}</strong>
+        <div style="font-size:0.84rem;color:#cbd5e1;margin-bottom:8px">
+          🏆 Μεγάλος Στόχος: <strong>${st.bigGoalTitle || 'Μεγάλο Βραβείο'}</strong> (${st.xp || 0} / ${st.bigGoalXp || 2000} XP)
+        </div>
+        <div style="font-size:0.82rem;color:#94a3b8">
+          Ασπίδες Streak: <strong>${st.shields || 0}</strong> • Νομίσματα: <strong>${st.coins || 0}</strong> • Διαμάντια: <strong>${st.gems || 0}</strong> • Ρεβάνς: <strong>${revengeCount}</strong> • Άθλοι Λέξεων: <strong>${(st.vocabDone || []).length}/12</strong>
         </div>
       </section>
+
+      ${st.diagnosticReport ? `
+        <section class="card" style="border-color:rgba(52,211,153,0.45)">
+          <h3 style="margin-top:0">🩺 Αναφορά Διαγνωστικού Εκκίνησης (${st.diagnosticReport.date})</h3>
+          <p style="font-size:0.88rem;color:#a3e635;margin-top:0">
+            Συνολικό σκορ: <strong>${st.diagnosticReport.ok}/${st.diagnosticReport.total} (${st.diagnosticReport.scorePct}%)</strong>
+          </p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+            ${Object.entries(st.diagnosticReport.bySkill || {}).map(([sk, v]) => `
+              <div class="kpi" style="padding:8px">
+                <div class="kpi-val" style="font-size:1.1rem">${v.ok}/${v.total}</div>
+                <div class="kpi-lbl">${DATA.skillLabels[sk] || sk}</div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      ` : ''}
+
+      ${Array.isArray(st.examHistory) && st.examHistory.length > 0 ? `
+        <section class="card">
+          <h3 style="margin-top:0">📈 Ιστορικό Προσομοιώσεων (/100)</h3>
+          <div class="chart-box">
+            <svg viewBox="0 0 ${Math.max(320, st.examHistory.length * 64)} 150" style="width:100%;max-width:640px;height:150px">
+              ${st.examHistory.map((ex, i) => {
+                const bw = 36;
+                const gap = 24;
+                const x = 18 + i * (bw + gap);
+                const h = Math.max(8, Math.round((ex.score / 100) * 95));
+                const y = 115 - h;
+                return `
+                  <rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="7" fill="${ex.score >= 70 ? '#a3e635' : ex.score >= 50 ? '#fbbf24' : '#22d3ee'}" opacity="0.88"></rect>
+                  <text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="800">${ex.score}</text>
+                  <text x="${x + bw / 2}" y="135" text-anchor="middle" fill="#94a3b8" font-size="10">${(ex.date || '').slice(5)}</text>
+                `;
+              }).join('')}
+              <line x1="10" y1="115" x2="${Math.max(310, st.examHistory.length * 64 - 10)}" y2="115" stroke="rgba(148,163,184,0.35)" stroke-width="1"></line>
+            </svg>
+          </div>
+        </section>
+      ` : ''}
 
       <section class="card">
         <h3 style="margin-top:0">📊 Επίδοση ανά Δεξιότητα</h3>
@@ -176,11 +219,21 @@
       </section>
 
       <section class="card">
-        <h3 style="margin-top:0">🎁 Διαχείριση Κινήτρου (Μόνο για Γονέα)</h3>
+        <h3 style="margin-top:0">🎁 Δύο Στόχοι, Δύο Βραβεία (Μόνο για Γονέα)</h3>
         <label class="skill-meta" for="cfgName">Όνομα παιδιού</label>
         <input class="input" id="cfgName" value="${st.playerName || 'Ακαδημάκος'}" style="margin-bottom:10px" />
-        <label class="skill-meta" for="cfgReward">Ανταμοιβή εβδομαδιαίου σερί (7 ημέρες)</label>
-        <input class="input" id="cfgReward" value="${st.realReward || '4 ώρες στον υπολογιστή!'}" style="margin-bottom:12px" />
+        <label class="skill-meta" for="cfgReward">🔥 Μικρός Στόχος (7 ημέρες σερί)</label>
+        <input class="input" id="cfgReward" value="${st.realReward || '4 ώρες στον υπολογιστή!'}" style="margin-bottom:10px" />
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:12px">
+          <div>
+            <label class="skill-meta" for="cfgBigTitle">🏆 Μεγάλος Στόχος (βραβείο)</label>
+            <input class="input" id="cfgBigTitle" value="${st.bigGoalTitle || 'Μεγάλο Βραβείο (μαζί με γονιό!)'}" />
+          </div>
+          <div>
+            <label class="skill-meta" for="cfgBigXp">Στόχος XP</label>
+            <input class="input" type="number" id="cfgBigXp" value="${st.bigGoalXp || 2000}" />
+          </div>
+        </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           <button class="btn btn-cyan" id="saveCfgBtn">💾 Αποθήκευση</button>
           <button class="btn btn-lime" id="giftShieldBtn">🛡️ Δώσε +1 Ασπίδα</button>
@@ -213,8 +266,10 @@
         {
           playerName: document.getElementById('cfgName').value.trim() || 'Ακαδημάκος',
           realReward: document.getElementById('cfgReward').value.trim() || '4 ώρες στον υπολογιστή!',
+          bigGoalTitle: document.getElementById('cfgBigTitle').value.trim() || 'Μεγάλο Βραβείο!',
+          bigGoalXp: Math.max(100, Number(document.getElementById('cfgBigXp').value) || 2000),
         },
-        '✅ Αποθηκεύτηκε στο Cloud!'
+        '✅ Αποθηκεύτηκαν οι 2 στόχοι στο Cloud!'
       );
 
     document.getElementById('giftShieldBtn').onclick = () =>

@@ -97,6 +97,9 @@ window.APP_DATA = {
     { id: 'tracks_4', name: 'Μισό Πρωτάθλημα', desc: 'Ολοκλήρωσε 4 πίστες στον χάρτη', icon: '🗺️' },
     { id: 'lv_5', name: 'Πρωταθλητής Πίστας', desc: 'Φτάσε στο Επίπεδο 5', icon: '⭐' },
     { id: 'theory_master', name: 'Μάστερ Pit Stop', desc: 'Ξεκλείδωσε 6 κάρτες θεωρίας', icon: '⚡' },
+    { id: 'diag_done', name: 'Έτοιμος για Εκκίνηση', desc: 'Ολοκλήρωσε το Διαγνωστικό Εκκίνησης', icon: '🩺' },
+    { id: 'family_duel', name: 'Οικογενειακή Μάχη', desc: 'Παίξε Γονέας vs Ακαδημάκος', icon: '👨‍👦' },
+    { id: 'vocab_champ', name: 'Άσος Λεξιλογίου', desc: 'Ολοκλήρωσε 4 Άθλους Λεξιλογίου', icon: '🔤' },
   ],
 
   wordBattlePairs: [

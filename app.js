@@ -35,6 +35,12 @@
     boughtCount: 0,
     masteredTheory: [],
     parentEmail: '',
+    bigGoalTitle: 'Μεγάλο Βραβείο (μαζί με γονιό!)',
+    bigGoalXp: 2000,
+    diagnosticReport: null,
+    examHistory: [],
+    vocabDone: [],
+    duelsPlayed: 0,
   });
 
   let state = loadState();
@@ -200,6 +206,9 @@
     if (Object.keys(state.tracksDone).length >= 4) unlockBadge('tracks_4');
     if (getLevel(state.xp).lv >= 5) unlockBadge('lv_5');
     if ((state.masteredTheory || []).length >= 6) unlockBadge('theory_master');
+    if (state.diagnosticReport) unlockBadge('diag_done');
+    if ((state.duelsPlayed || 0) >= 1) unlockBadge('family_duel');
+    if ((state.vocabDone || []).length >= 4) unlockBadge('vocab_champ');
   }
 
   function recordSkill(skill, ok) {
@@ -255,6 +264,7 @@
     else if (view === 'map') renderMap(main);
     else if (view === 'theory') renderTheory(main);
     else if (view === 'arcade') renderArcade(main);
+    else if (view === 'vocab') renderVocabHub(main);
     else if (view === 'shop') renderShop(main);
     else if (view === 'trophies') renderTrophies(main);
     else if (view === 'progress') renderProgress(main);
@@ -319,19 +329,35 @@
         </div>
       </section>
 
-      <section class="card goal-card">
-        <div class="goal-head">
-          <div class="goal-title">🤝 Στόχος Εβδομάδας: ${state.realReward}</div>
-          <span class="ac-badge" style="color:${goalMet ? '#a3e635' : '#fde68a'}">
-            ${goalMet ? '✅ ΞΕΚΛΕΙΔΩΘΗΚΕ!' : `${state.streak} / 7 μέρες`}
-          </span>
+      <section class="dual-goals" style="margin-bottom:14px">
+        <div class="card goal-card" style="margin-bottom:0">
+          <div class="goal-head">
+            <div class="goal-title">🔥 Μικρός Στόχος: ${state.realReward}</div>
+            <span class="ac-badge" style="color:${goalMet ? '#a3e635' : '#fde68a'}">
+              ${goalMet ? '✅ OK!' : `${state.streak} / 7`}
+            </span>
+          </div>
+          <div class="streak-dots">
+            ${[1, 2, 3, 4, 5, 6, 7].map((d) => `
+              <div class="s-dot ${d <= (goalMet ? 7 : weekCount) ? 'done' : ''}">
+                ${d <= (goalMet ? 7 : weekCount) ? '🔥' : '•'}<br>Μ${d}
+              </div>
+            `).join('')}
+          </div>
         </div>
-        <div class="streak-dots">
-          ${[1, 2, 3, 4, 5, 6, 7].map((d) => `
-            <div class="s-dot ${d <= (goalMet ? 7 : weekCount) ? 'done' : ''}">
-              ${d <= (goalMet ? 7 : weekCount) ? '🔥' : '•'}<br>Μ${d}
-            </div>
-          `).join('')}
+
+        <div class="card" style="margin-bottom:0;border-color:rgba(168,85,247,0.5);background:linear-gradient(135deg,rgba(168,85,247,0.16),rgba(34,211,238,0.12))">
+          <div class="goal-head">
+            <div class="goal-title" style="color:#e9d5ff">🏆 Μεγάλος Στόχος: ${state.bigGoalTitle || 'Μεγάλο Βραβείο'}</div>
+            <span class="ac-badge" style="color:${state.xp >= (state.bigGoalXp || 2000) ? '#a3e635' : '#e9d5ff'}">
+              ${state.xp >= (state.bigGoalXp || 2000) ? '✅!' : `${Math.min(100, Math.round((state.xp / (state.bigGoalXp || 2000)) * 100))}%`}
+            </span>
+          </div>
+          <div class="xp-row" style="margin-top:4px">
+            <span>Συνολικό XP</span>
+            <span>${state.xp} / ${state.bigGoalXp || 2000} XP</span>
+          </div>
+          <div class="bar"><div class="bar-fill" style="width:${Math.min(100, Math.round((state.xp / (state.bigGoalXp || 2000)) * 100))}%"></div></div>
         </div>
       </section>
 
@@ -369,7 +395,7 @@
         <button class="action-card amber" id="btnExamSim">
           <div class="ac-top">
             <span class="ac-emoji">🎓</span>
-            <span class="ac-badge">40 ερωτ. • 150'</span>
+            <span class="ac-badge">3 Σετ • 40 ερ.</span>
           </div>
           <div>
             <h3 class="ac-title">Πλήρης Προσομοίωση</h3>
@@ -380,31 +406,45 @@
         <button class="action-card lime" id="btnGoArcade">
           <div class="ac-top">
             <span class="ac-emoji">🎮</span>
-            <span class="ac-badge">4 παιχνίδια</span>
+            <span class="ac-badge">6 παιχνίδια</span>
           </div>
           <div>
-            <h3 class="ac-title">Arcade & Μίνι-Παιχνίδια</h3>
-            <p class="ac-desc">Αγώνας 60", Boss Fight, Μάχη Λέξεων & Γρίφος Ημέρας!</p>
+            <h3 class="ac-title">Arcade &amp; Οικογενειακή Μάχη</h3>
+            <p class="ac-desc">Γονέας vs Παιδί, 12 Άθλοι Λέξεων, 60", Boss Fight &amp; Γρίφος!</p>
           </div>
         </button>
       </div>
 
-      <button class="action-card" id="btnGoTheory" style="width:100%;margin-top:12px;flex-direction:row;align-items:center;border-color:rgba(34,211,238,0.45);background:linear-gradient(135deg,rgba(34,211,238,0.14),rgba(168,85,247,0.14))">
-        <div style="display:flex;align-items:center;gap:12px">
-          <span style="font-size:2rem">⚡</span>
-          <div>
-            <h3 class="ac-title" style="margin:0">Pit Stop — Μυστικά Θεωρίας</h3>
-            <p class="ac-desc" style="margin:0">16 γρήγορες flip-cards (όχι κατεβατά!) με +25🪙 για κάθε κάρτα!</p>
+      <div class="grid-2" style="margin-top:12px">
+        <button class="action-card" id="btnDiagnostic" style="border-color:rgba(52,211,153,0.45);background:linear-gradient(135deg,rgba(52,211,153,0.14),rgba(15,23,42,0.92))">
+          <div class="ac-top">
+            <span class="ac-emoji">🩺</span>
+            <span class="ac-badge" style="color:${state.diagnosticReport ? '#a3e635' : '#fde68a'}">${state.diagnosticReport ? `✅ ${state.diagnosticReport.scorePct}%` : '14 ερωτ.'}</span>
           </div>
-        </div>
-        <span class="ac-badge" style="color:#a3e635">${(state.masteredTheory || []).length}/${(window.THEORY_CARDS || []).length}</span>
-      </button>
+          <div>
+            <h3 class="ac-title">Διαγνωστικό Εκκίνησης</h3>
+            <p class="ac-desc">Βρες το επίπεδό σου σε όλες τις δεξιότητες (αναφορά και στον γονέα).</p>
+          </div>
+        </button>
+
+        <button class="action-card" id="btnGoTheory" style="border-color:rgba(34,211,238,0.45);background:linear-gradient(135deg,rgba(34,211,238,0.14),rgba(168,85,247,0.14))">
+          <div class="ac-top">
+            <span class="ac-emoji">⚡</span>
+            <span class="ac-badge" style="color:#a3e635">${(state.masteredTheory || []).length}/${(window.THEORY_CARDS || []).length}</span>
+          </div>
+          <div>
+            <h3 class="ac-title">Pit Stop — Μυστικά Θεωρίας</h3>
+            <p class="ac-desc">16 γρήγορες flip-cards (όχι κατεβατά!) με +25🪙 η καθεμία!</p>
+          </div>
+        </button>
+      </div>
     `;
 
     document.getElementById('btnDailyMission').onclick = () => startDailyMission();
     document.getElementById('btnRevenge').onclick = () => startRevengeMission();
-    document.getElementById('btnExamSim').onclick = () => startExamSim();
+    document.getElementById('btnExamSim').onclick = () => openExamPicker();
     document.getElementById('btnGoArcade').onclick = () => navigate('arcade');
+    document.getElementById('btnDiagnostic').onclick = () => startDiagnostic();
     document.getElementById('btnGoTheory').onclick = () => navigate('theory');
   }
 
@@ -611,6 +651,28 @@
             <p class="ac-desc">Μία έξυπνη μαθηματική σπαζοκεφαλιά με μπόνους ανταμοιβή!</p>
           </div>
         </button>
+
+        <button class="action-card" id="mgVocabHub" style="border-color:rgba(34,211,238,0.5);background:linear-gradient(135deg,rgba(34,211,238,0.16),rgba(168,85,247,0.16))">
+          <div class="ac-top">
+            <span class="ac-emoji">📚</span>
+            <span class="ac-badge">${(state.vocabDone || []).length}/${(window.VOCAB_CHALLENGES || []).length} άθλοι</span>
+          </div>
+          <div>
+            <h3 class="ac-title">Πρωτάθλημα Λέξεων (12 Άθλοι)</h3>
+            <p class="ac-desc">72 εξεταστικές λέξεις σε κάρτες «+10 πόντοι» &amp; γρήγορα κουίζ!</p>
+          </div>
+        </button>
+
+        <button class="action-card" id="mgFamilyDuel" style="border-color:rgba(244,63,142,0.55);background:linear-gradient(135deg,rgba(244,63,142,0.18),rgba(251,191,36,0.14))">
+          <div class="ac-top">
+            <span class="ac-emoji">👨‍👦</span>
+            <span class="ac-badge">2 παίκτες!</span>
+          </div>
+          <div>
+            <h3 class="ac-title">Γονέας vs ${state.playerName}</h3>
+            <p class="ac-desc">«Για να δούμε, ποιος θα κερδίσει;» — 10 ερωτήσεις εναλλάξ!</p>
+          </div>
+        </button>
       </div>
     `;
 
@@ -618,7 +680,94 @@
     document.getElementById('mgBoss').onclick = () => startBossFight();
     document.getElementById('mgWords').onclick = () => startWordBattle();
     document.getElementById('mgRiddle').onclick = () => startDailyRiddle();
+    document.getElementById('mgVocabHub').onclick = () => navigate('vocab');
+    document.getElementById('mgFamilyDuel').onclick = () => startFamilyDuel();
   }
+
+  function renderVocabHub(main) {
+    const list = window.VOCAB_CHALLENGES || [];
+    const done = state.vocabDone || [];
+    main.innerHTML = `
+      <div class="sec-head">
+        <h2>📚 Πρωτάθλημα Λέξεων (${done.length}/${list.length})</h2>
+        <button class="btn btn-ghost" style="padding:6px 12px;font-size:0.82rem" id="backArcadeBtn">← Arcade</button>
+      </div>
+      <div class="grid-2">
+        ${list.map((vc) => {
+          const isDone = done.includes(vc.id);
+          return `
+            <button class="action-card ${isDone ? 'lime' : 'primary'}" data-vc="${vc.id}">
+              <div class="ac-top">
+                <span class="ac-emoji">${vc.icon}</span>
+                <span class="ac-badge">${isDone ? '✅ Ολοκληρώθηκε' : '6 λέξεις • +60🪙'}</span>
+              </div>
+              <div>
+                <h3 class="ac-title">${vc.title}</h3>
+                <p class="ac-desc">${vc.words.map((x) => x.w).slice(0, 4).join(', ')}...</p>
+              </div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+    document.getElementById('backArcadeBtn').onclick = () => navigate('arcade');
+    main.querySelectorAll('[data-vc]').forEach((b) => {
+      b.onclick = () => openVocabChallenge(b.dataset.vc);
+    });
+  }
+
+  function openVocabChallenge(vcId) {
+    const vc = (window.VOCAB_CHALLENGES || []).find((x) => x.id === vcId);
+    if (!vc) return;
+    SFX.click();
+    const main = document.getElementById('mainView');
+    main.innerHTML = `
+      <div class="sec-head">
+        <h2>${vc.icon} ${vc.title}</h2>
+        <button class="btn btn-ghost" style="padding:6px 12px;font-size:0.82rem" id="backVocabBtn">← Άθλοι</button>
+      </div>
+      <section class="card">
+        <p style="font-size:0.86rem;color:#cbd5e1;margin-top:0">Ρίξε μια γρήγορη ματιά στις 6 λέξεις — και μετά πάτα <strong>«Ξεκίνα το Κουίζ!»</strong> για +60🪙 &amp; +40 XP!</p>
+        <div style="display:grid;gap:9px;margin-bottom:16px">
+          ${vc.words.map((item) => `
+            <div class="word-card">
+              <div>
+                <div class="word-title">${item.w}</div>
+                <div class="word-def">${item.def}</div>
+              </div>
+              <span class="word-pts">+10 π.</span>
+            </div>
+          `).join('')}
+        </div>
+        <button class="btn btn-cyan" id="startVcQuizBtn" style="width:100%">🚀 Ξεκίνα το Κουίζ (${vc.words.length} ερωτήσεις)</button>
+      </section>
+    `;
+    document.getElementById('backVocabBtn').onclick = () => renderVocabHub(main);
+    document.getElementById('startVcQuizBtn').onclick = () => {
+      const allDefs = (window.VOCAB_CHALLENGES || []).flatMap((c) => c.words);
+      const qs = shuffle(vc.words).map((item, idx) => {
+        const distractors = shuffle(allDefs.filter((d) => d.w !== item.w)).slice(0, 3);
+        const opts = shuffle([item, ...distractors]);
+        return {
+          id: `vc_${vc.id}_${idx}`,
+          skill: 'vocab',
+          subject: 'lang',
+          group: 'A',
+          q: `Τι σημαίνει η λέξη «${item.w}»;`,
+          options: opts.map((o) => o.def),
+          ans: opts.findIndex((o) => o.w === item.w),
+          hint: 'Θυμήσου την κάρτα που μόλις διάβασες!',
+          explain: `«${item.w}»: ${item.def}.`,
+        };
+      });
+      launchQuiz({
+        mode: 'vocab_challenge',
+        vocabId: vc.id,
+        title: vc.title,
+        questions: qs,
+        allowHelps: false,
+      });
+    };
 
   function renderShop(main) {
     const cats = [
@@ -845,12 +994,65 @@
     });
   }
 
-  function startExamSim() {
+  function openExamPicker() {
     SFX.click();
-    const langA = shuffle(DATA.questions.filter((q) => q.subject === 'lang' && q.group === 'A'));
-    const langB = shuffle(DATA.questions.filter((q) => q.subject === 'lang' && q.group === 'B'));
-    const mathA = shuffle(DATA.questions.filter((q) => q.subject === 'math' && q.group === 'A'));
-    const mathB = shuffle(DATA.questions.filter((q) => q.subject === 'math' && q.group === 'B'));
+    openModal(`
+      <h3 style="margin-top:0;color:#22d3ee">🎓 Διάλεξε Σετ Προσομοίωσης</h3>
+      <p style="font-size:0.84rem;color:#cbd5e1;margin-top:0">40 ερωτήσεις • 150 λεπτά • Άριστα 100 (Ομάδα Α' 2μ. &amp; Β' 3μ.)</p>
+      <div style="display:grid;gap:8px;margin-bottom:12px">
+        <button class="btn btn-cyan" id="exSet1">📘 Σετ 1: Focus 2026 &amp; Δεξιότητες</button>
+        <button class="btn btn-pink" id="exSet2">📙 Σετ 2: Focus 2025 &amp; Επίσημα</button>
+        <button class="btn btn-lime" id="exSet3">🎲 Σετ 3: Πλήρες Τυχαίο Μίγμα</button>
+      </div>
+      <button class="btn btn-ghost" onclick="window.closeModal()">Κλείσιμο</button>
+    `);
+    document.getElementById('exSet1').onclick = () => { closeModal(); startExamSim('Σετ 1 (2026)', 'b26_'); };
+    document.getElementById('exSet2').onclick = () => { closeModal(); startExamSim('Σετ 2 (2025)', 'b25_'); };
+    document.getElementById('exSet3').onclick = () => { closeModal(); startExamSim('Σετ 3 (Μίγμα)', null); };
+  }
+
+  function startDiagnostic() {
+    SFX.click();
+    const skills = Object.keys(DATA.skillLabels);
+    const qs = [];
+    skills.forEach((sk) => {
+      const pool = shuffle(DATA.questions.filter((q) => q.skill === sk && !q.passageId));
+      qs.push(...pool.slice(0, 2));
+    });
+    launchQuiz({
+      mode: 'diagnostic',
+      title: '🩺 Διαγνωστικό Εκκίνησης',
+      questions: qs,
+      allowHelps: false,
+      diagBySkill: {},
+    });
+  }
+
+  function startFamilyDuel() {
+    SFX.click();
+    const qs = shuffle(DATA.questions.filter((q) => !q.passageId)).slice(0, 10);
+    launchQuiz({
+      mode: 'duel',
+      title: `👨‍👦 Γονέας vs ${state.playerName}`,
+      questions: qs,
+      allowHelps: false,
+      kidScore: 0,
+      parentScore: 0,
+    });
+  }
+
+  function startExamSim(label = 'Σετ Προσομοίωσης', priorityPrefix = null) {
+    SFX.click();
+    const sortByPriority = (arr) => {
+      if (!priorityPrefix) return shuffle(arr);
+      const pri = shuffle(arr.filter((q) => q.id && q.id.startsWith(priorityPrefix)));
+      const rest = shuffle(arr.filter((q) => !q.id || !q.id.startsWith(priorityPrefix)));
+      return [...pri, ...rest];
+    };
+    const langA = sortByPriority(DATA.questions.filter((q) => q.subject === 'lang' && q.group === 'A'));
+    const langB = sortByPriority(DATA.questions.filter((q) => q.subject === 'lang' && q.group === 'B'));
+    const mathA = sortByPriority(DATA.questions.filter((q) => q.subject === 'math' && q.group === 'A'));
+    const mathB = sortByPriority(DATA.questions.filter((q) => q.subject === 'math' && q.group === 'B'));
 
     const fillTo = (arr, need) => {
       const out = arr.slice(0, need);
@@ -871,7 +1073,8 @@
 
     launchQuiz({
       mode: 'exam',
-      title: '🎓 Πλήρης Προσομοίωση Πρότυπων',
+      examLabel: label,
+      title: `🎓 ${label}`,
       questions: qs,
       allowHelps: false,
       timeLimit: 150 * 60, // 150 minutes
@@ -1010,6 +1213,23 @@
           <div class="bar-fill lime" style="width:${qz.mode === 'speed' ? 100 : progPct}%"></div>
         </div>
 
+        ${qz.mode === 'duel' ? `
+          <div class="vs-banner">
+            <div class="fighter">
+              <div class="f-icon">${(getItem(state.equipped.avatar) || { icon: '⚽' }).icon}</div>
+              <div class="f-name">${state.playerName}: <strong>${qz.kidScore}</strong></div>
+            </div>
+            <div class="vs-text">VS</div>
+            <div class="fighter">
+              <div class="f-icon">👨‍👩‍👦</div>
+              <div class="f-name">Γονέας: <strong>${qz.parentScore}</strong></div>
+            </div>
+          </div>
+          <div class="vs-turn-chip ${qz.idx % 2 === 0 ? 'kid' : 'parent'}">
+            ${qz.idx % 2 === 0 ? `⚽ Σειρά σου, ${state.playerName}!` : '👨‍👩‍👦 Σειρά σου, Γονέα!'}
+          </div>
+        ` : ''}
+
         ${qz.mode === 'boss' ? `
           <div class="boss-arena">
             <div class="fighter">
@@ -1106,7 +1326,21 @@
 
     recordSkill(q.skill, ok);
 
-    if (ok) {
+    if (qz.mode === 'diagnostic') {
+      if (!qz.diagBySkill[q.skill]) qz.diagBySkill[q.skill] = { ok: 0, total: 0 };
+      qz.diagBySkill[q.skill].total += 1;
+      if (ok) qz.diagBySkill[q.skill].ok += 1;
+    }
+
+    if (qz.mode === 'duel') {
+      if (ok) {
+        if (qz.idx % 2 === 0) qz.kidScore += 1;
+        else qz.parentScore += 1;
+        SFX.correct(2);
+      } else {
+        SFX.wrong();
+      }
+    } else if (ok) {
       qz.correct += 1;
       qz.combo += 1;
       if (qz.combo > state.bestCombo) state.bestCombo = qz.combo;
@@ -1204,9 +1438,51 @@
     } else if (qz.mode === 'revenge') {
       coins *= 2;
       headline = '🔁 Ρεβάνς Ολοκληρώθηκε!';
+    } else if (qz.mode === 'diagnostic') {
+      state.diagnosticReport = {
+        date: todayStr(),
+        scorePct: pct,
+        ok: qz.correct,
+        total: qz.questions.length,
+        bySkill: qz.diagBySkill,
+      };
+      xp = 80;
+      coins = 70;
+      gems = 2;
+      headline = `🩺 Διαγνωστικό Ολοκληρώθηκε! (${pct}%)`;
+      sub = 'Η αναφορά εκκίνησης στάλθηκε στην Πύλη Γονέα!';
+    } else if (qz.mode === 'duel') {
+      state.duelsPlayed = (state.duelsPlayed || 0) + 1;
+      const winText = qz.kidScore > qz.parentScore
+        ? `🏆 Νίκησε ο ${state.playerName}!`
+        : qz.kidScore < qz.parentScore
+        ? '👏 Νίκησε ο Γονέας!'
+        : '🤝 Ισοπαλία!';
+      headline = winText;
+      sub = `${state.playerName} ${qz.kidScore} – ${qz.parentScore} Γονέας`;
+      xp = 60 + qz.kidScore * 15;
+      coins = 50 + qz.kidScore * 12;
+      gems = qz.kidScore >= qz.parentScore ? 2 : 1;
+    } else if (qz.mode === 'vocab_challenge' && qz.vocabId) {
+      if (!state.vocabDone) state.vocabDone = [];
+      if (!state.vocabDone.includes(qz.vocabId)) {
+        state.vocabDone.push(qz.vocabId);
+      }
+      xp = 40;
+      coins = 60;
+      gems = pct >= 80 ? 1 : 0;
+      headline = '📚 Άθλος Λεξιλογίου Ολοκληρώθηκε!';
     } else if (qz.mode === 'exam') {
       state.examsCompleted += 1;
       state.lastExamScore = qz.examScore;
+      if (!state.examHistory) state.examHistory = [];
+      state.examHistory.push({
+        date: todayStr(),
+        score: qz.examScore,
+        correct: qz.correct,
+        label: qz.examLabel || 'Προσομοίωση',
+      });
+      if (state.examHistory.length > 20) state.examHistory = state.examHistory.slice(-20);
       xp = 120 + qz.examScore;
       coins = 80 + qz.examScore;
       gems = qz.examScore >= 60 ? 5 : 2;
