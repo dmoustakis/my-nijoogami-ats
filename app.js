@@ -773,6 +773,17 @@
             <p class="ac-desc">«Για να δούμε, ποιος θα κερδίσει;» — 10 ερωτήσεις εναλλάξ!</p>
           </div>
         </button>
+
+        <button class="action-card" id="mgInfiniteAI" style="border-color:rgba(168,85,247,0.65);background:linear-gradient(135deg,rgba(168,85,247,0.24),rgba(34,211,238,0.18))">
+          <div class="ac-top">
+            <span class="ac-emoji">✨</span>
+            <span class="ac-badge" style="color:#e9d5ff">Gemini AI • ∞</span>
+          </div>
+          <div>
+            <h3 class="ac-title">Άπειρη Ερώτηση (AI)</h3>
+            <p class="ac-desc">Νέα, μοναδική ερώτηση επί τόπου στο ύφος των Πρότυπων!</p>
+          </div>
+        </button>
       </div>
     `;
 
@@ -782,6 +793,7 @@
     document.getElementById('mgRiddle').onclick = () => startDailyRiddle();
     document.getElementById('mgVocabHub').onclick = () => navigate('vocab');
     document.getElementById('mgFamilyDuel').onclick = () => startFamilyDuel();
+    document.getElementById('mgInfiniteAI').onclick = () => openInfiniteAiPicker();
   }
 
   function renderVocabHub(main) {
@@ -1207,6 +1219,90 @@
     document.getElementById('exSet3').onclick = () => { closeModal(); startExamSim('Σετ 3 (Μίγμα)', null); };
   }
 
+  window.openInfiniteAiPicker = function () {
+    SFX.click();
+    openModal(`
+      <div style="text-align:left">
+        <h3 style="margin:0 0 6px;text-align:center;color:#e9d5ff">✨ Άπειρη Ερώτηση (Gemini AI)</h3>
+        <p style="font-size:0.84rem;color:#cbd5e1;text-align:center;margin:0 0 12px">
+          Διάλεξε θέμα &amp; δυσκολία — ο AI φτιάχνει μια ολοκαίνουργια ερώτηση μόνο για σένα!
+        </p>
+        <label class="skill-meta" for="aiTopic">Θέμα</label>
+        <select class="input" id="aiTopic" style="margin-bottom:10px">
+          <option value="mixed">🎲 Μικτό (Γλώσσα &amp; Μαθηματικά)</option>
+          <option value="math">📐 Μαθηματικά (γενικά)</option>
+          <option value="lang">📖 Νεοελληνική Γλώσσα (γενικά)</option>
+          <option value="fractions">🍕 Κλάσματα &amp; Δεκαδικοί</option>
+          <option value="percents">⚡ Ποσοστά &amp; Αναλογίες</option>
+          <option value="geometry">📐 Γεωμετρία</option>
+          <option value="problems">🧠 Λογικά Προβλήματα / ΕΚΠ / Μ.Ο.</option>
+          <option value="vocab">🔤 Λεξιλόγιο &amp; Οικογένειες</option>
+          <option value="grammar">🧩 Γραμματική &amp; Συντακτικό</option>
+          <option value="reading">📖 Σύντομη Κατανόηση / Σχήματα Λόγου</option>
+        </select>
+        <label class="skill-meta" for="aiGroup">Δυσκολία</label>
+        <select class="input" id="aiGroup" style="margin-bottom:14px">
+          <option value="A">Ομάδα Α' (4 επιλογές — 2 μονάδες)</option>
+          <option value="B">Ομάδα Β' (5 επιλογές — 3 μονάδες, πιο δύσκολη!)</option>
+        </select>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
+          <button class="btn btn-pink" id="aiGenGoBtn">✨ Δημιούργησε Ερώτηση!</button>
+          <button class="btn btn-ghost" onclick="window.closeModal()">Κλείσιμο</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('aiGenGoBtn').onclick = () => {
+      const topic = document.getElementById('aiTopic').value;
+      const group = document.getElementById('aiGroup').value;
+      closeModal();
+      startInfiniteAIQuestion(topic, group);
+    };
+  };
+
+  async function startInfiniteAIQuestion(topic = 'mixed', group = 'A') {
+    const main = document.getElementById('mainView');
+    main.innerHTML = `
+      <section class="card" style="text-align:center;padding:34px 18px">
+        <div style="font-size:2.8rem;margin-bottom:8px">🤖✨</div>
+        <h3 style="margin:0 0 6px" class="neon-cyan">Ο ROBO-TURBO φτιάχνει νέα ερώτηση...</h3>
+        <p style="color:#94a3b8;font-size:0.88rem;margin:0">Περίμενε 2–4 δευτερόλεπτα!</p>
+      </section>
+    `;
+    try {
+      const res = await fetch('/.netlify/functions/generate-question', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, group }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.question) {
+        throw new Error(data.error || 'Δεν ήταν δυνατή η δημιουργία ερώτησης.');
+      }
+      launchQuiz({
+        mode: 'infinite_ai',
+        aiTopic: topic,
+        aiGroup: group,
+        title: '✨ Άπειρη Ερώτηση (AI)',
+        questions: [data.question],
+        allowHelps: true,
+      });
+    } catch (err) {
+      main.innerHTML = `
+        <section class="card" style="text-align:center;padding:24px 16px">
+          <div style="font-size:2.4rem">📡</div>
+          <h3 style="margin:6px 0">Δεν μπόρεσα να φτιάξω ερώτηση</h3>
+          <p style="color:#fb7185;font-size:0.88rem">${err.message}</p>
+          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-pink" id="aiRetryBtn">🔄 Ξαναδοκίμασε</button>
+            <button class="btn btn-ghost" id="aiBackBtn">← Arcade</button>
+          </div>
+        </section>
+      `;
+      document.getElementById('aiRetryBtn').onclick = () => startInfiniteAIQuestion(topic, group);
+      document.getElementById('aiBackBtn').onclick = () => navigate('arcade');
+    }
+  }
+
   function startDiagnostic() {
     SFX.click();
     const skills = Object.keys(DATA.skillLabels);
@@ -1604,13 +1700,25 @@
         </div>
         <div>${q.explain || ''}</div>
         <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">
-          <button class="btn btn-cyan" id="nextQBtn">
-            ${bossEnded || qz.idx + 1 >= qz.questions.length ? '🏁 Δες Αποτελέσματα' : 'Επόμενη →'}
-          </button>
+          ${qz.mode === 'infinite_ai'
+            ? `<button class="btn btn-pink" id="nextAiBtn">✨ Άλλη Άπειρη Ερώτηση!</button>
+               <button class="btn btn-cyan" id="nextQBtn">🏁 Τέλος</button>`
+            : `<button class="btn btn-cyan" id="nextQBtn">
+                ${bossEnded || qz.idx + 1 >= qz.questions.length ? '🏁 Δες Αποτελέσματα' : 'Επόμενη →'}
+               </button>`}
           ${theoryCard ? `<button class="btn btn-ghost" onclick="window.openTheoryModal('${theoryCard.id}')">⚡ Δες το Μυστικό</button>` : ''}
         </div>
       </div>
     `;
+
+    const nextAiBtn = document.getElementById('nextAiBtn');
+    if (nextAiBtn) {
+      nextAiBtn.onclick = () => {
+        if (ok) addRewards({ xp: 24, coins: 22, gems: 0 });
+        recordPlayToday();
+        startInfiniteAIQuestion(qz.aiTopic || 'mixed', qz.aiGroup || 'A');
+      };
+    }
 
     document.getElementById('nextQBtn').onclick = () => {
       SFX.click();
