@@ -218,6 +218,21 @@
         }).join('')}
       </section>
 
+      ${Array.isArray(st.couponRequests) && st.couponRequests.some((r) => r.status === 'pending') ? `
+        <section class="card" style="border-color:var(--pink);background:linear-gradient(135deg,rgba(244,63,142,0.16),rgba(15,23,42,0.95))">
+          <h3 style="margin-top:0">🎁 Αιτήματα Κουπονιών (Αναμένουν έγκριση!)</h3>
+          ${st.couponRequests.filter((r) => r.status === 'pending').map((r) => `
+            <div class="quest-row" style="justify-content:space-between;flex-wrap:wrap">
+              <span class="quest-info">${r.icon || '🎁'} <strong>${r.name}</strong> (${r.price}🪙 • ${r.date || ''})</span>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-lime" style="padding:5px 10px;font-size:0.78rem" data-app-req="${r.id}">✅ Έγκριση</button>
+                <button class="btn btn-ghost" style="padding:5px 10px;font-size:0.78rem" data-rej-req="${r.id}">↩️ Απόρριψη</button>
+              </div>
+            </div>
+          `).join('')}
+        </section>
+      ` : ''}
+
       <section class="card">
         <h3 style="margin-top:0">🎁 Δύο Στόχοι, Δύο Βραβεία (Μόνο για Γονέα)</h3>
         <label class="skill-meta" for="cfgName">Όνομα παιδιού</label>
@@ -277,6 +292,26 @@
 
     document.getElementById('giftCoinsBtn').onclick = () =>
       saveChildPatch({ coins: (child.coins || 0) + 50 }, '🪙 Στάλθηκαν +50 νομίσματα!');
+
+    root.querySelectorAll('[data-app-req]').forEach((b) => {
+      b.onclick = () => {
+        const reqs = (child.couponRequests || []).map((r) =>
+          r.id === b.dataset.appReq ? { ...r, status: 'approved' } : r
+        );
+        saveChildPatch({ couponRequests: reqs }, '✅ Το κουπόνι εγκρίθηκε!');
+      };
+    });
+
+    root.querySelectorAll('[data-rej-req]').forEach((b) => {
+      b.onclick = () => {
+        const req = (child.couponRequests || []).find((r) => r.id === b.dataset.rejReq);
+        const refund = req ? (req.price || 0) : 0;
+        const reqs = (child.couponRequests || []).map((r) =>
+          r.id === b.dataset.rejReq ? { ...r, status: 'rejected' } : r
+        );
+        saveChildPatch({ couponRequests: reqs, coins: (child.coins || 0) + refund }, `↩️ Απορρίφθηκε (επιστροφή ${refund}🪙).`);
+      };
+    });
 
     document.getElementById('resetCloudBtn').onclick = () => {
       if (!confirm('Σίγουρα θέλετε να μηδενιστεί η πρόοδος στο Cloud;')) return;

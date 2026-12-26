@@ -1,4 +1,4 @@
-const CACHE = 'nijoogami-ats-v7';
+const CACHE = 'nijoogami-ats-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './styles.css',
   './sound.js',
   './cloud.js',
+  './extras.js',
   './theory.js',
   './vocab.js',
   './data.js',

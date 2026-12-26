@@ -41,6 +41,10 @@
     examHistory: [],
     vocabDone: [],
     duelsPlayed: 0,
+    dailyQuests: { date: null, math5: 0, theory1: 0, play1: 0, chestOpened: false },
+    weeklyXp: { week: null, xp: 0 },
+    coupons: null, // defaults to window.EXTRAS.defaultCoupons
+    couponRequests: [], // [{ id, name, icon, price, date, status: 'pending'|'approved'|'rejected' }]
   });
 
   let state = loadState();
@@ -155,9 +159,36 @@
     checkBadges();
   }
 
+  function ensureDailyAndWeekly() {
+    if (!window.EXTRAS) return;
+    const today = todayStr();
+    if (!state.dailyQuests || state.dailyQuests.date !== today) {
+      state.dailyQuests = { date: today, math5: 0, theory1: 0, play1: 0, chestOpened: false };
+    }
+    const wk = window.EXTRAS.getWeekKey();
+    if (!state.weeklyXp || state.weeklyXp.week !== wk) {
+      state.weeklyXp = { week: wk, xp: 0 };
+    }
+    if (!Array.isArray(state.coupons)) {
+      state.coupons = window.EXTRAS.defaultCoupons.map((c) => ({ ...c }));
+    }
+    if (!Array.isArray(state.couponRequests)) {
+      state.couponRequests = [];
+    }
+  }
+
+  function bumpQuest(key, amt = 1) {
+    ensureDailyAndWeekly();
+    if (state.dailyQuests[key] !== undefined) {
+      state.dailyQuests[key] += amt;
+    }
+  }
+
   function addRewards({ xp = 0, coins = 0, gems = 0 }) {
+    ensureDailyAndWeekly();
     const before = getLevel(state.xp).lv;
     state.xp += xp;
+    state.weeklyXp.xp = (state.weeklyXp.xp || 0) + xp;
     state.coins += coins;
     state.gems += gems;
     const after = getLevel(state.xp).lv;
@@ -242,6 +273,16 @@
     document.getElementById('hudLevel').textContent = `Lv.${lv}`;
     document.body.dataset.bg = (getItem(state.equipped.bg) || {}).value || 'default';
     document.getElementById('soundToggleBtn').textContent = SFX.isMuted() ? '🔇' : '🔊';
+
+    // Update ROBO-TURBO evolution in HUD bar
+    if (window.EXTRAS) {
+      const evo = window.EXTRAS.getRoboEvo(lv);
+      const rAv = document.getElementById('robotAvatar');
+      if (rAv) rAv.textContent = evo.icon;
+      const rTag = document.querySelector('.robot-tag');
+      if (rTag) rTag.textContent = evo.tag;
+    }
+
     const cBtn = document.getElementById('cloudBtn');
     if (cBtn) {
       cBtn.textContent = cloudUser ? '✅' : '☁️';
@@ -257,6 +298,7 @@
   function navigate(view) {
     clearTimer();
     activeQuiz = null;
+    document.body.classList.remove('turbo-fever');
     currentView = view;
     updateHUD();
     const main = document.getElementById('mainView');
@@ -301,13 +343,18 @@
   // ================= VIEWS =================
 
   function renderHome(main) {
+    ensureDailyAndWeekly();
     const { lv, cur, need } = getLevel(state.xp);
     const pct = Math.min(100, Math.round((cur / need) * 100));
     const av = getItem(state.equipped.avatar) || { icon: '⚽', name: 'Ακαδημάκος' };
     const suit = getItem(state.equipped.suit);
     const pet = getItem(state.equipped.pet);
+    const car = window.EXTRAS ? window.EXTRAS.getCarEvo(lv) : { icon: '🏎️', name: 'Turbo GT', flame: '🔥', color: '#22d3ee' };
     const weekCount = Math.min(7, state.streak % 7 === 0 && state.streak > 0 ? 7 : state.streak % 7);
     const goalMet = state.streak >= 7;
+    const qDefs = window.EXTRAS ? window.EXTRAS.dailyQuestDefs : [];
+    const allQuestsDone = qDefs.length > 0 && qDefs.every((q) => (state.dailyQuests[q.id] || 0) >= q.target);
+    const chestReady = allQuestsDone && !state.dailyQuests.chestOpened;
 
     main.innerHTML = `
       <section class="card hero-card">
@@ -326,7 +373,35 @@
             <span>${cur} / ${need} XP</span>
           </div>
           <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
+          <div class="garage-strip" style="border-color:${car.color}">
+            <span style="font-size:1.25rem">${car.flame}${car.icon}</span>
+            <span style="color:${car.color}">Αμάξι: ${car.name}</span>
+            <span style="margin-left:auto;color:#fde68a">Εβδ. XP: ${state.weeklyXp.xp || 0}</span>
+          </div>
         </div>
+      </section>
+
+      <section class="card" style="border-color:${chestReady ? 'var(--amber)' : 'var(--border)'}">
+        <div class="goal-head">
+          <div class="goal-title" style="color:${chestReady ? '#fde68a' : '#22d3ee'}">🎯 3 Καθημερινές Αποστολές &amp; Σεντούκι</div>
+          <span class="ac-badge" style="color:${state.dailyQuests.chestOpened ? '#a3e635' : chestReady ? '#fde68a' : '#cbd5e1'}">
+            ${state.dailyQuests.chestOpened ? '✅ Σεντούκι ανοίχτηκε' : chestReady ? '🎁 ΕΤΟΙΜΟ!' : 'Σήμερα'}
+          </span>
+        </div>
+        ${qDefs.map((q) => {
+          const val = Math.min(q.target, state.dailyQuests[q.id] || 0);
+          const done = val >= q.target;
+          return `
+            <div class="quest-row ${done ? 'done' : ''}">
+              <span style="font-size:1.2rem">${done ? '✅' : q.icon}</span>
+              <span class="quest-info">${q.label}</span>
+              <span class="ac-badge">${val}/${q.target}</span>
+            </div>
+          `;
+        }).join('')}
+        ${chestReady ? `
+          <button class="btn btn-pink" id="openChestBtn" style="width:100%;margin-top:6px">🎁 Άνοιξε το Neon Mystery Chest!</button>
+        ` : ''}
       </section>
 
       <section class="dual-goals" style="margin-bottom:14px">
@@ -446,6 +521,30 @@
     document.getElementById('btnGoArcade').onclick = () => navigate('arcade');
     document.getElementById('btnDiagnostic').onclick = () => startDiagnostic();
     document.getElementById('btnGoTheory').onclick = () => navigate('theory');
+    const chestBtn = document.getElementById('openChestBtn');
+    if (chestBtn) {
+      chestBtn.onclick = () => {
+        state.dailyQuests.chestOpened = true;
+        const prizes = [
+          { coins: 120, gems: 2, shields: 0, text: '+120 🪙 & +2 💎' },
+          { coins: 80, gems: 3, shields: 0, text: '+80 🪙 & +3 💎' },
+          { coins: 100, gems: 1, shields: 1, text: '+100 🪙, +1 💎 & +1 🛡️ Ασπίδα!' },
+        ];
+        const p = pickRandom(prizes);
+        state.shields += p.shields;
+        addRewards({ xp: 60, coins: p.coins, gems: p.gems });
+        SFX.levelUp();
+        launchConfetti(130);
+        openModal(`
+          <div style="font-size:3.2rem">🎁✨</div>
+          <h2 class="neon-cyan" style="margin:6px 0">Neon Mystery Chest!</h2>
+          <p style="font-size:1.05rem;font-weight:900;color:#fde68a">${p.text}</p>
+          <p style="font-size:0.86rem;color:#cbd5e1">+60 μπόνους XP για τις 3 καθημερινές αποστολές!</p>
+          <button class="btn btn-cyan" onclick="window.closeModal()">Τέλεια!</button>
+        `);
+        renderHome(main);
+      };
+    }
   }
 
   function renderTheory(main) {
@@ -549,6 +648,7 @@
           if (!state.masteredTheory) state.masteredTheory = [];
           if (!state.masteredTheory.includes(cid)) {
             state.masteredTheory.push(cid);
+            bumpQuest('theory1', 1);
             addRewards({ xp: 20, coins: 25, gems: 0 });
             recordPlayToday();
             checkBadges();
@@ -771,13 +871,82 @@
   }
 
   function renderShop(main) {
+    ensureDailyAndWeekly();
     const cats = [
       { id: 'avatar', label: '🧑‍🚀 Avatar' },
       { id: 'suit', label: '🛡️ Στολές' },
       { id: 'pet', label: '🐾 Pets' },
       { id: 'bg', label: '🌌 Εφέ/Φόντα' },
       { id: 'boost', label: '⚡ Ασπίδες' },
+      { id: 'coupons', label: '🎁 Δώρα' },
     ];
+    if (shopTab === 'coupons') {
+      const coupons = state.coupons || [];
+      const reqs = state.couponRequests || [];
+      main.innerHTML = `
+        <div class="sec-head">
+          <h2>🎁 Κουπόνια Πραγματικών Δώρων</h2>
+        </div>
+        <div class="tabs">
+          ${cats.map((c) => `
+            <button class="tab-btn ${shopTab === c.id ? 'active' : ''}" data-tab="${c.id}">${c.label}</button>
+          `).join('')}
+        </div>
+        <p style="font-size:0.84rem;color:#cbd5e1;margin-top:0">Εξαργύρωσε τα νομίσματά σου σε αληθινές ανταμοιβές — το αίτημα πάει κατευθείαν στον γονέα σου!</p>
+        <div class="grid-3">
+          ${coupons.map((cp) => `
+            <div class="shop-item">
+              <div class="shop-icon">${cp.icon || '🎁'}</div>
+              <div class="shop-name">${cp.name}</div>
+              <div class="shop-price">${cp.price} 🪙</div>
+              <button class="btn btn-pink" data-redeem="${cp.id}">Εξαργύρωση</button>
+            </div>
+          `).join('')}
+        </div>
+        ${reqs.length > 0 ? `
+          <section class="card" style="margin-top:14px">
+            <h3 style="margin-top:0;font-size:0.96rem">📜 Τα αιτήματά μου</h3>
+            ${reqs.slice().reverse().slice(0, 6).map((r) => `
+              <div class="quest-row ${r.status === 'approved' ? 'done' : ''}">
+                <span>${r.icon || '🎁'}</span>
+                <span class="quest-info">${r.name}</span>
+                <span class="ac-badge">${r.status === 'approved' ? '✅ Εγκρίθηκε' : r.status === 'rejected' ? '↩️ Επιστροφή' : '⏳ Αναμονή'}</span>
+              </div>
+            `).join('')}
+          </section>
+        ` : ''}
+      `;
+      main.querySelectorAll('.tab-btn').forEach((b) => {
+        b.onclick = () => { SFX.click(); shopTab = b.dataset.tab; renderShop(main); };
+      });
+      main.querySelectorAll('[data-redeem]').forEach((b) => {
+        b.onclick = () => {
+          const cp = coupons.find((x) => x.id === b.dataset.redeem);
+          if (!cp) return;
+          if (state.coins < cp.price) {
+            SFX.wrong();
+            showToast('Μάζεψε λίγα ακόμα νομίσματα 🪙!');
+            return;
+          }
+          state.coins -= cp.price;
+          state.couponRequests.push({
+            id: `req_${Date.now()}`,
+            name: cp.name,
+            icon: cp.icon || '🎁',
+            price: cp.price,
+            date: todayStr(),
+            status: 'pending',
+          });
+          SFX.buy();
+          launchConfetti(60);
+          saveState();
+          updateHUD();
+          showToast(`🎁 Ζήτησες «${cp.name}»! Στάλθηκε στον γονέα!`);
+          renderShop(main);
+        };
+      });
+      return;
+    }
     const items = DATA.shopItems.filter((i) => i.cat === shopTab);
     main.innerHTML = `
       <div class="sec-head">
@@ -887,9 +1056,23 @@
   }
 
   function renderProgress(main) {
+    ensureDailyAndWeekly();
     const totalAns = Object.values(state.skillStats).reduce((s, x) => s + x.total, 0);
     const totalOk = Object.values(state.skillStats).reduce((s, x) => s + x.ok, 0);
     const acc = totalAns > 0 ? Math.round((totalOk / totalAns) * 100) : 0;
+
+    // Weekly robot league
+    const dayIdx = window.EXTRAS ? window.EXTRAS.getDayOfWeekIndex() : 1;
+    const rivals = (window.EXTRAS ? window.EXTRAS.leagueRivals : []).map((r) => ({
+      name: r.name,
+      icon: r.icon,
+      xp: r.ratePerDay * dayIdx,
+      me: false,
+    }));
+    const league = [
+      ...rivals,
+      { name: `${state.playerName} (Εσύ)`, icon: (getItem(state.equipped.avatar) || { icon: '⚽' }).icon, xp: state.weeklyXp.xp || 0, me: true },
+    ].sort((a, b) => b.xp - a.xp);
 
     // find strongest & next-to-level-up skill
     let strongest = null;
@@ -931,6 +1114,18 @@
             </div>
           `;
         }).join('')}
+      </section>
+
+      <section class="card" style="border-color:rgba(251,191,36,0.45)">
+        <h3 style="margin-top:0">🏆 Εβδομαδιαίο Πρωτάθλημα (Ρομποτική Λίγκα)</h3>
+        ${league.map((row, i) => `
+          <div class="league-row ${row.me ? 'me' : ''}">
+            <span class="league-pos">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}</span>
+            <span style="font-size:1.2rem">${row.icon}</span>
+            <span style="flex:1">${row.name}</span>
+            <span style="color:#fde68a">${row.xp} XP</span>
+          </div>
+        `).join('')}
       </section>
 
       <section class="card" style="text-align:center">
@@ -1206,12 +1401,19 @@
           <button class="btn btn-ghost" id="exitQuizBtn" style="padding:6px 12px;font-size:0.82rem">← Έξοδος</button>
           <span class="quiz-chip">${qz.mode === 'speed' ? `Σκορ: ${qz.correct}` : `${qz.idx + 1} / ${qz.questions.length}`}</span>
           ${qz.timeLeft !== null ? `<span class="quiz-chip timer" id="quizTimer">${formatTime(qz.timeLeft)}</span>` : ''}
-          ${qz.combo >= 2 ? `<span class="quiz-chip" style="color:#a3e635;border-color:#a3e635">⚡ x${qz.combo}</span>` : ''}
+          ${qz.combo >= 3
+            ? `<span class="fever-pill">🔥 TURBO FEVER x2!</span>`
+            : qz.combo === 2
+            ? `<span class="quiz-chip" style="color:#a3e635;border-color:#a3e635">⚡ x2</span>`
+            : ''}
           ${qz.mode === 'exam' ? `<span class="quiz-chip" style="color:#fde68a">Ομάδα ${q.group}' (${q.group === 'A' ? '2μ.' : '3μ.'})</span>` : ''}
         </div>
 
-        <div class="bar" style="margin-bottom:14px">
-          <div class="bar-fill lime" style="width:${qz.mode === 'speed' ? 100 : progPct}%"></div>
+        <div class="race-track-bar">
+          <div class="bar"><div class="bar-fill lime" style="width:${qz.mode === 'speed' ? 100 : progPct}%"></div></div>
+          <span class="race-car-pin" style="left:${qz.mode === 'speed' ? 50 : Math.max(4, Math.min(96, progPct))}%">
+            ${(window.EXTRAS ? window.EXTRAS.getCarEvo(getLevel(state.xp).lv).icon : '🏎️')}
+          </span>
         </div>
 
         ${qz.mode === 'duel' ? `
@@ -1345,6 +1547,11 @@
       qz.correct += 1;
       qz.combo += 1;
       if (qz.combo > state.bestCombo) state.bestCombo = qz.combo;
+      if (q.subject === 'math') bumpQuest('math5', 1);
+      if (qz.combo >= 3) {
+        document.body.classList.add('turbo-fever');
+        qz.feverHits = (qz.feverHits || 0) + 1;
+      }
       if (qz.mode === 'exam') qz.examScore += q.group === 'A' ? 2 : 3;
       if (qz.mode === 'boss') {
         qz.bossHp -= 1;
@@ -1361,6 +1568,7 @@
       }
     } else {
       qz.combo = 0;
+      document.body.classList.remove('turbo-fever');
       if (qz.mode === 'boss') qz.playerHp -= 1;
       SFX.wrong();
       setRobotMsg(pickRandom(DATA.robotQuips.wrong));
@@ -1415,18 +1623,21 @@
 
   function finishQuiz() {
     clearTimer();
+    document.body.classList.remove('turbo-fever');
     const qz = activeQuiz;
     if (!qz) return;
     activeQuiz = null;
 
     recordPlayToday();
     state.sessionsCompleted += 1;
+    bumpQuest('play1', 1);
+    if (qz.mode === 'vocab_challenge') bumpQuest('theory1', 1);
 
     const total = qz.mode === 'speed' ? Math.max(1, qz.idx) : qz.questions.length;
     const pct = Math.round((qz.correct / total) * 100);
 
-    let xp = qz.correct * 18 + 15;
-    let coins = qz.correct * 14 + 10;
+    let xp = qz.correct * 18 + 15 + (qz.feverHits || 0) * 12;
+    let coins = qz.correct * 14 + 10 + (qz.feverHits || 0) * 10;
     let gems = pct >= 80 ? 2 : 0;
     let headline = '🏁 Τερματισμός!';
     let sub = `Σωστές: ${qz.correct} / ${total} (${pct}%)`;
