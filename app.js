@@ -45,6 +45,7 @@
     weeklyXp: { week: null, xp: 0 },
     coupons: null, // defaults to window.EXTRAS.defaultCoupons
     couponRequests: [], // [{ id, name, icon, price, date, status: 'pending'|'approved'|'rejected' }]
+    timeStats: { totalSec: 0, weekKey: null, weeklySec: 0, totalTimed: 0 },
   });
 
   let state = loadState();
@@ -175,6 +176,11 @@
     if (!Array.isArray(state.couponRequests)) {
       state.couponRequests = [];
     }
+    if (!state.timeStats || state.timeStats.weekKey !== wk) {
+      const prevTotal = (state.timeStats && state.timeStats.totalSec) || 0;
+      const prevTimed = (state.timeStats && state.timeStats.totalTimed) || 0;
+      state.timeStats = { totalSec: prevTotal, weekKey: wk, weeklySec: 0, totalTimed: prevTimed };
+    }
   }
 
   function bumpQuest(key, amt = 1) {
@@ -242,11 +248,26 @@
     if ((state.vocabDone || []).length >= 4) unlockBadge('vocab_champ');
   }
 
-  function recordSkill(skill, ok) {
+  function recordSkill(skill, ok, elapsedSec = 0) {
+    ensureDailyAndWeekly();
+    const sec = Math.min(300, Math.max(0, Math.round(elapsedSec)));
+    if (sec > 0) {
+      state.timeStats.totalSec = (state.timeStats.totalSec || 0) + sec;
+      state.timeStats.weeklySec = (state.timeStats.weeklySec || 0) + sec;
+      state.timeStats.totalTimed = (state.timeStats.totalTimed || 0) + 1;
+    }
     if (!skill || skill === 'mixed') return;
-    if (!state.skillStats[skill]) state.skillStats[skill] = { ok: 0, total: 0 };
-    state.skillStats[skill].total += 1;
-    if (ok) state.skillStats[skill].ok += 1;
+    if (!state.skillStats[skill]) {
+      state.skillStats[skill] = { ok: 0, total: 0, timeSum: 0, fastWrong: 0 };
+    }
+    const st = state.skillStats[skill];
+    st.total += 1;
+    st.timeSum = (st.timeSum || 0) + sec;
+    if (ok) {
+      st.ok += 1;
+    } else if (sec > 0 && sec <= 6) {
+      st.fastWrong = (st.fastWrong || 0) + 1;
+    }
   }
 
   function clearTimer() {
@@ -1451,6 +1472,8 @@
       helpsHint: cfg.allowHelps ? 3 : 0,
       timeLeft: cfg.timeLimit || null,
       examScore: 0,
+      startedAt: Date.now(),
+      qShownAt: Date.now(),
     };
 
     if (activeQuiz.timeLeft !== null) {
@@ -1487,6 +1510,7 @@
     }
 
     const q = qz.questions[qz.idx];
+    qz.qShownAt = Date.now();
     const passage = q.passageId ? DATA.passages[q.passageId] : null;
     const letters = ['Α', 'Β', 'Γ', 'Δ', 'Ε'];
     const progPct = Math.round(((qz.idx) / qz.questions.length) * 100);
@@ -1618,12 +1642,13 @@
 
     const q = qz.questions[qz.idx];
     const ok = choiceIdx === q.ans;
+    const elapsedSec = qz.qShownAt ? Math.max(1, Math.round((Date.now() - qz.qShownAt) / 1000)) : 0;
     const btns = document.querySelectorAll('.choice-btn');
     btns.forEach((b) => (b.disabled = true));
     btns[q.ans].classList.add('correct');
     if (!ok) btns[choiceIdx].classList.add('wrong');
 
-    recordSkill(q.skill, ok);
+    recordSkill(q.skill, ok, elapsedSec);
 
     if (qz.mode === 'diagnostic') {
       if (!qz.diagBySkill[q.skill]) qz.diagBySkill[q.skill] = { ok: 0, total: 0 };
@@ -1667,7 +1692,11 @@
       document.body.classList.remove('turbo-fever');
       if (qz.mode === 'boss') qz.playerHp -= 1;
       SFX.wrong();
-      setRobotMsg(pickRandom(DATA.robotQuips.wrong));
+      if (elapsedSec > 0 && elapsedSec <= 5 && qz.mode !== 'speed') {
+        setRobotMsg('Πάτησες πολύ γρήγορα! Διάβασε λίγο πιο ήρεμα την επόμενη — έχεις χρόνο! 🔧');
+      } else {
+        setRobotMsg(pickRandom(DATA.robotQuips.wrong));
+      }
 
       // add real exam question to revenge queue
       if (q.id && !q.id.startsWith('wb_') && q.id !== 'riddle_today' && !state.revengeIds.includes(q.id)) {
@@ -1801,6 +1830,7 @@
         score: qz.examScore,
         correct: qz.correct,
         label: qz.examLabel || 'Προσομοίωση',
+        durationSec: qz.startedAt ? Math.round((Date.now() - qz.startedAt) / 1000) : null,
       });
       if (state.examHistory.length > 20) state.examHistory = state.examHistory.slice(-20);
       xp = 120 + qz.examScore;

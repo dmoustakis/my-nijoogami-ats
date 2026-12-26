@@ -29,6 +29,44 @@
     }
   }
 
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    if (s < 60) return `${s}"`;
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    if (m < 60) return r > 0 ? `${m}λ ${r}"` : `${m}λ`;
+    const h = Math.floor(m / 60);
+    const rm = m % 60;
+    return `${h}ω ${rm}λ`;
+  }
+
+  function getSkillComment(sObj) {
+    const total = (sObj && sObj.total) || 0;
+    const ok = (sObj && sObj.ok) || 0;
+    const timeSum = (sObj && sObj.timeSum) || 0;
+    const fastWrong = (sObj && sObj.fastWrong) || 0;
+    const pct = total > 0 ? Math.round((ok / total) * 100) : 0;
+    const avgSec = total > 0 && timeSum > 0 ? Math.round(timeSum / total) : null;
+
+    if (total < 3) {
+      return { level: 'none', color: '#94a3b8', badge: '⚪ Λίγα δεδομένα', note: 'Χρειάζονται 3+ απαντήσεις για ασφαλές συμπέρασμα.', avgSec, pct };
+    }
+    if (pct >= 80) {
+      const fastTag = avgSec !== null && avgSec <= 20 ? ' (γρήγορος & ακριβής!)' : '';
+      return { level: 'strong', color: '#a3e635', badge: '🟢 Δυνατό σημείο', note: `Δεν υπάρχει έλλειψη${fastTag}.`, avgSec, pct };
+    }
+    if (fastWrong >= 2 && pct < 70) {
+      return { level: 'rush', color: '#fb923c', badge: '🟠 Βιασύνη', note: `Έκανε ${fastWrong} λάθη σε ≤6" — χρειάζεται πιο ήρεμη ανάγνωση.`, avgSec, pct };
+    }
+    if (pct < 55) {
+      return { level: 'gap', color: '#fb7185', badge: '🔴 Έλλειψη', note: 'Προτείνεται η αντίστοιχη κάρτα Pit Stop & επανάληψη.', avgSec, pct };
+    }
+    if (avgSec !== null && avgSec >= 45) {
+      return { level: 'slow', color: '#fde68a', badge: '🟡 Θέλει ρυθμό', note: 'Καλή κατανόηση, αλλά χρειάζεται λίγη περισσότερη ταχύτητα.', avgSec, pct };
+    }
+    return { level: 'mid', color: '#fde68a', badge: '🟡 Σε καλό δρόμο', note: 'Λίγη ακόμα εξάσκηση για να σταθεροποιηθεί πάνω από 80%.', avgSec, pct };
+  }
+
   function renderLogin(errMsg = '') {
     logoutBtn.style.display = 'none';
     root.innerHTML = `
@@ -99,20 +137,25 @@
     const stats = st.skillStats || {};
     const totalAns = Object.values(stats).reduce((s, x) => s + (x.total || 0), 0);
     const totalOk = Object.values(stats).reduce((s, x) => s + (x.ok || 0), 0);
+    const totalFastWrong = Object.values(stats).reduce((s, x) => s + (x.fastWrong || 0), 0);
     const acc = totalAns > 0 ? Math.round((totalOk / totalAns) * 100) : 0;
+    const tStats = st.timeStats || {};
+    const avgQSec = (tStats.totalTimed || 0) > 0 ? Math.round((tStats.totalSec || 0) / tStats.totalTimed) : 0;
     const streak = st.streak || 0;
     const tracksCount = Object.keys(st.tracksDone || {}).length;
     const theoryCount = (st.masteredTheory || []).length;
     const theoryTotal = (window.THEORY_CARDS || []).length;
     const revengeCount = (st.revengeIds || []).length;
 
-    let weakest = null;
-    for (const [skill, sObj] of Object.entries(stats)) {
-      if ((sObj.total || 0) >= 2) {
-        const p = Math.round((sObj.ok / sObj.total) * 100);
-        if (!weakest || p < weakest.p) weakest = { skill, p };
-      }
-    }
+    const strongSkills = [];
+    const gapSkills = [];
+    const rushSkills = [];
+    Object.entries(DATA.skillLabels).forEach(([key, label]) => {
+      const c = getSkillComment(stats[key]);
+      if (c.level === 'strong') strongSkills.push(label);
+      if (c.level === 'gap') gapSkills.push(label);
+      if (c.level === 'rush') rushSkills.push(label);
+    });
 
     root.innerHTML = `
       ${children.length > 1 ? `
@@ -141,7 +184,20 @@
         <div class="kpi"><div class="kpi-val">${st.lastExamScore !== null && st.lastExamScore !== undefined ? st.lastExamScore + '/100' : '—'}</div><div class="kpi-lbl">Τελ. Προσομ.</div></div>
         <div class="kpi"><div class="kpi-val">${theoryCount}/${theoryTotal}</div><div class="kpi-lbl">Θεωρία ⚡</div></div>
         <div class="kpi"><div class="kpi-val">${tracksCount}/${DATA.tracks.length}</div><div class="kpi-lbl">Πίστες</div></div>
+        <div class="kpi"><div class="kpi-val">${formatDuration(tStats.weeklySec || 0)}</div><div class="kpi-lbl">Χρόνος Εβδ.</div></div>
+        <div class="kpi"><div class="kpi-val">${avgQSec > 0 ? formatDuration(avgQSec) : '—'}</div><div class="kpi-lbl">Μ.Ο./Ερώτηση</div></div>
+        <div class="kpi"><div class="kpi-val" style="color:${totalFastWrong >= 3 ? '#fb923c' : '#22d3ee'}">${totalFastWrong}</div><div class="kpi-lbl">Βιαστικά Λάθη</div></div>
       </div>
+
+      <section class="card" style="border-color:rgba(34,211,238,0.45);background:linear-gradient(135deg,rgba(34,211,238,0.12),rgba(15,23,42,0.94))">
+        <h3 style="margin-top:0">📋 Σύνοψη &amp; Σχόλια Coach</h3>
+        <div style="display:grid;gap:6px;font-size:0.88rem;line-height:1.5">
+          <div>🟢 <strong>Χωρίς έλλειψη (Δυνατά σημεία):</strong> ${strongSkills.length ? strongSkills.join(', ') : '<em>Θα φανούν μόλις συμπληρωθούν 3+ ερωτήσεις ανά ενότητα.</em>'}</div>
+          <div>🔴 <strong>Ελλείψεις (Πού να εστιάσετε):</strong> ${gapSkills.length ? gapSkills.join(', ') : '<em>Δεν εντοπίστηκε σημαντική έλλειψη!</em>'}</div>
+          <div>🟠 <strong>Έλεγχος βιασύνης:</strong> ${totalFastWrong >= 2 ? `Εντοπίστηκαν <strong>${totalFastWrong}</strong> λάθη σε ≤6 δευτερόλεπτα${rushSkills.length ? ` (κυρίως σε: ${rushSkills.join(', ')})` : ''}. Θύμισέ του να διαβάζει λίγο πιο ήρεμα.` : 'Πολύ καλή ψυχραιμία — δεν βιάζεται!'}</div>
+          <div>⏱️ <strong>Συνολικός χρόνος μελέτης:</strong> ${formatDuration(tStats.totalSec || 0)} (${tStats.totalTimed || 0} χρονομετρημένες απαντήσεις).</div>
+        </div>
+      </section>
 
       <section class="card goal-card">
         <div class="goal-head">
@@ -199,20 +255,21 @@
       ` : ''}
 
       <section class="card">
-        <h3 style="margin-top:0">📊 Επίδοση ανά Δεξιότητα</h3>
-        ${weakest
-          ? `<p style="font-size:0.88rem;color:#fde68a;margin-top:0">💡 <strong>Πρόταση:</strong> Λίγη έξτρα εξάσκηση σε <strong>${DATA.skillLabels[weakest.skill]}</strong> (${weakest.p}%) και στην αντίστοιχη κάρτα <strong>Pit Stop</strong>.</p>`
-          : `<p style="font-size:0.86rem;color:#94a3b8;margin-top:0">Μόλις απαντήσει σε περισσότερες ερωτήσεις θα εμφανιστούν εδώ οι στοχευμένες προτάσεις.</p>`}
+        <h3 style="margin-top:0">📊 Αναλυτική Επίδοση, Χρόνος &amp; Σχόλιο ανά Δεξιότητα</h3>
         ${Object.entries(DATA.skillLabels).map(([key, label]) => {
           const sObj = stats[key] || { ok: 0, total: 0 };
-          const p = sObj.total > 0 ? Math.round((sObj.ok / sObj.total) * 100) : 0;
+          const c = getSkillComment(sObj);
           return `
-            <div class="skill-row">
-              <div class="skill-meta">
-                <span>${label}</span>
-                <span>${sObj.total > 0 ? `${sObj.ok}/${sObj.total} (${p}%)` : 'Χωρίς δεδομένα'}</span>
+            <div class="skill-row" style="padding:10px;border-radius:12px;background:rgba(7,12,28,0.6);border:1px solid rgba(148,163,184,0.16)">
+              <div class="skill-meta" style="flex-wrap:wrap;gap:6px">
+                <span><strong>${label}</strong></span>
+                <span>
+                  ${sObj.total > 0 ? `${sObj.ok}/${sObj.total} (${c.pct}%)` : '—'}
+                  ${c.avgSec !== null ? ` • ⏱️ ${formatDuration(c.avgSec)}/ερ.` : ''}
+                </span>
               </div>
-              <div class="bar"><div class="bar-fill ${p >= 75 ? 'lime' : p >= 50 ? 'amber' : ''}" style="width:${p}%"></div></div>
+              <div class="bar" style="margin:5px 0"><div class="bar-fill ${c.pct >= 75 ? 'lime' : c.pct >= 50 ? 'amber' : ''}" style="width:${c.pct}%"></div></div>
+              <div style="font-size:0.8rem;color:${c.color}"><strong>${c.badge}:</strong> ${c.note}</div>
             </div>
           `;
         }).join('')}
@@ -323,6 +380,8 @@
           tracksDone: {}, revengeIds: [], revengeWins: 0, badges: [],
           bestCombo: 0, sessionsCompleted: 0, examsCompleted: 0, lastExamScore: null,
           bestSpeedScore: 0, bossWins: 0, skillStats: {}, masteredTheory: [], boughtCount: 0,
+          examHistory: [], diagnosticReport: null, vocabDone: [], duelsPlayed: 0,
+          timeStats: { totalSec: 0, weekKey: null, weeklySec: 0, totalTimed: 0 },
         },
         'Η πρόοδος μηδενίστηκε.'
       );
