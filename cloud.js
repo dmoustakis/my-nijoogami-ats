@@ -81,6 +81,24 @@
       const snap = await db.collection('users').doc(uid).get();
       return snap.exists ? snap.data() : null;
     },
+    async loadChildrenByParentEmail(email) {
+      if (!ready || !db || !email) return [];
+      const clean = String(email).trim().toLowerCase();
+      const snap = await db.collection('users').where('parentEmail', '==', clean).get();
+      const list = [];
+      snap.forEach((doc) => list.push({ uid: doc.id, ...doc.data() }));
+      return list;
+    },
+    async saveChildProgress(childUid, stateObj) {
+      if (!ready || !db || !childUid) return;
+      await db.collection('users').doc(childUid).set(
+        {
+          ...stateObj,
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      );
+    },
     scheduleSave(uid, stateObj) {
       if (!ready || !db || !uid) return;
       clearTimeout(saveTimer);

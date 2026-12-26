@@ -34,6 +34,7 @@
     riddleSolvedToday: false,
     boughtCount: 0,
     masteredTheory: [],
+    parentEmail: '',
   });
 
   let state = loadState();
@@ -1287,17 +1288,23 @@
       openModal(`
         <div style="font-size:2.4rem">✅</div>
         <h3 style="margin:6px 0;color:#a3e635">Συνδεδεμένος στο Cloud!</h3>
-        <p style="color:#cbd5e1;font-size:0.9rem;margin-bottom:16px">Λογαριασμός: <strong>${cloudUser.email}</strong></p>
+        <p style="color:#cbd5e1;font-size:0.86rem;margin-bottom:12px">Λογαριασμός παιδιού: <strong>${cloudUser.email}</strong></p>
+        <div style="text-align:left;margin-bottom:12px">
+          <label class="skill-meta" for="childParentEmail">👨‍👩‍👦 Email Γονέα (για να βλέπει την πρόοδό μου)</label>
+          <input class="input" type="email" id="childParentEmail" placeholder="π.χ. parent@gmail.com" value="${state.parentEmail || ''}" />
+        </div>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
-          <button class="btn btn-cyan" id="syncNowBtn">🔄 Συγχρονισμός τώρα</button>
+          <button class="btn btn-cyan" id="syncNowBtn">💾 Αποθήκευση &amp; Sync</button>
           <button class="btn btn-ghost" id="logoutBtn">🚪 Αποσύνδεση</button>
           <button class="btn btn-lime" onclick="window.closeModal()">Κλείσιμο</button>
         </div>
       `);
       document.getElementById('syncNowBtn').onclick = async () => {
         try {
+          state.parentEmail = document.getElementById('childParentEmail').value.trim().toLowerCase();
+          try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
           await window.CLOUD.saveNow(cloudUser.uid, state);
-          showToast('☁️ Η πρόοδος συγχρονίστηκε!');
+          showToast('☁️ Αποθηκεύτηκε & συγχρονίστηκε!');
           closeModal();
         } catch (err) {
           showToast(err.message || 'Σφάλμα συγχρονισμού');

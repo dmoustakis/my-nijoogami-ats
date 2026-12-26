@@ -1,4 +1,4 @@
-const CACHE = 'nijoogami-ats-v5';
+const CACHE = 'nijoogami-ats-v6';
 const ASSETS = [
   './',
   './index.html',

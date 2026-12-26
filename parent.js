@@ -1,17 +1,18 @@
-// Dedicated Parent Portal for my.nijoogami.ats
+// Dedicated Parent Portal for my.nijoogami.ats (Separate Parent Account!)
 (function () {
   const DATA = window.APP_DATA;
   const root = document.getElementById('parentRoot');
   const logoutBtn = document.getElementById('parentLogoutBtn');
   let currentUser = null;
-  let remoteState = null;
+  let children = [];
+  let activeChildIdx = 0;
 
   function showToast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove('show'), 2400);
+    el._t = setTimeout(() => el.classList.remove('show'), 2500);
   }
 
   function formatDate(ts) {
@@ -31,35 +32,70 @@
   function renderLogin(errMsg = '') {
     logoutBtn.style.display = 'none';
     root.innerHTML = `
-      <section class="card" style="max-width:440px;margin:28px auto">
-        <h2 style="margin-top:0;text-align:center">🔐 Σύνδεση Γονέα</h2>
-        <p style="font-size:0.88rem;color:#cbd5e1;text-align:center">
-          Συνδέσου με το <strong>ίδιο email &amp; κωδικό</strong> του παιδιού για να βλέπεις live την πρόοδό του από το κινητό ή τον υπολογιστή σου.
+      <section class="card" style="max-width:460px;margin:24px auto">
+        <h2 style="margin-top:0;text-align:center">🔐 Λογαριασμός Γονέα</h2>
+        <p style="font-size:0.86rem;color:#cbd5e1;text-align:center;line-height:1.5">
+          Φτιάξε το <strong>δικό σου</strong> email &amp; κωδικό γονέα.<br/>
+          Στην εφαρμογή του παιδιού (κουμπί <strong>☁️</strong>), δήλωσε αυτό το email στο πεδίο <strong>«Email Γονέα»</strong> και θα συνδεθούν αυτόματα!
         </p>
         <div class="auth-err ${errMsg ? 'show' : ''}" id="pErr">${errMsg}</div>
-        <label class="skill-meta" for="pEmail">Email</label>
-        <input class="input" type="email" id="pEmail" placeholder="email λογαριασμού" style="margin-bottom:10px" />
-        <label class="skill-meta" for="pPass">Κωδικός</label>
+        <label class="skill-meta" for="pEmail">Email Γονέα</label>
+        <input class="input" type="email" id="pEmail" placeholder="π.χ. parent@gmail.com" style="margin-bottom:10px" />
+        <label class="skill-meta" for="pPass">Κωδικός (τουλ. 6 χαρακτήρες)</label>
         <input class="input" type="password" id="pPass" placeholder="••••••" style="margin-bottom:14px" />
-        <button class="btn btn-cyan" id="pLoginBtn" style="width:100%">🔑 Είσοδος στον Πίνακα Γονέα</button>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+          <button class="btn btn-cyan" id="pLoginBtn">🔑 Σύνδεση</button>
+          <button class="btn btn-pink" id="pSignUpBtn">✨ Νέος Λογαριασμός Γονέα</button>
+        </div>
       </section>
     `;
 
-    document.getElementById('pLoginBtn').onclick = async () => {
+    async function doAuth(isSignUp) {
       const email = document.getElementById('pEmail').value.trim();
       const pass = document.getElementById('pPass').value;
       if (!email || !pass) return renderLogin('Συμπλήρωσε email και κωδικό.');
       try {
-        await window.CLOUD.signIn(email, pass);
+        if (isSignUp) await window.CLOUD.signUp(email, pass);
+        else await window.CLOUD.signIn(email, pass);
       } catch (err) {
         renderLogin(err.message);
       }
-    };
+    }
+
+    document.getElementById('pLoginBtn').onclick = () => doAuth(false);
+    document.getElementById('pSignUpBtn').onclick = () => doAuth(true);
+  }
+
+  function renderNoChildren() {
+    logoutBtn.style.display = 'inline-flex';
+    root.innerHTML = `
+      <section class="card" style="max-width:560px;margin:20px auto;text-align:center">
+        <div style="font-size:2.6rem">🔗</div>
+        <h2 style="margin:6px 0">Δεν έχει συνδεθεί ακόμα παιδί</h2>
+        <p style="color:#cbd5e1;font-size:0.9rem;line-height:1.55">
+          Είσαι συνδεδεμένος ως <strong>${currentUser.email}</strong>.<br/><br/>
+          Για να δεις εδώ live την πρόοδο του γιου σου:<br/>
+          1. Άνοιξε την εφαρμογή του παιδιού (<a href="index.html" style="color:#22d3ee">index.html</a>)<br/>
+          2. Πάτα το εικονίδιο <strong>☁️ / ✅</strong> πάνω δεξιά<br/>
+          3. Στο πεδίο <strong>«Email Γονέα»</strong> γράψε: <strong style="color:#a3e635">${currentUser.email}</strong><br/>
+          4. Πάτα <strong>«💾 Αποθήκευση &amp; Sync»</strong> και μετά «🔄 Ανανέωση» εδώ!
+        </p>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px">
+          <button class="btn btn-cyan" id="retryChildrenBtn">🔄 Ανανέωση</button>
+          <a href="index.html" class="btn btn-ghost" style="text-decoration:none">🎮 Άνοιγμα Εφαρμογής</a>
+        </div>
+      </section>
+    `;
+    document.getElementById('retryChildrenBtn').onclick = () => loadAndRender();
   }
 
   function renderDashboard() {
     logoutBtn.style.display = 'inline-flex';
-    const st = remoteState || {};
+    if (!children.length) return renderNoChildren();
+    if (activeChildIdx >= children.length) activeChildIdx = 0;
+    const child = children[activeChildIdx];
+    const targetUid = child.uid;
+    const st = child;
     const stats = st.skillStats || {};
     const totalAns = Object.values(stats).reduce((s, x) => s + (x.total || 0), 0);
     const totalOk = Object.values(stats).reduce((s, x) => s + (x.ok || 0), 0);
@@ -79,10 +115,20 @@
     }
 
     root.innerHTML = `
+      ${children.length > 1 ? `
+        <div class="tabs">
+          ${children.map((c, i) => `
+            <button class="tab-btn ${i === activeChildIdx ? 'active' : ''}" data-cidx="${i}">
+              👤 ${c.playerName || 'Παιδί ' + (i + 1)}
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+
       <section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-color:var(--lime)">
         <div>
-          <div style="font-size:0.8rem;color:#94a3b8">Παίκτης / Λογαριασμός</div>
-          <div style="font-size:1.15rem;font-weight:900">${st.playerName || 'Ακαδημάκος'} <span style="font-size:0.82rem;color:#94a3b8;font-weight:600">(${currentUser.email})</span></div>
+          <div style="font-size:0.8rem;color:#94a3b8">Γονέας: <strong>${currentUser.email}</strong></div>
+          <div style="font-size:1.15rem;font-weight:900">Πρόοδος: <span class="neon-cyan">${st.playerName || 'Ακαδημάκος'}</span></div>
           <div style="font-size:0.78rem;color:#a3e635">Τελευταίος συγχρονισμός: ${formatDate(st.updatedAt)}</div>
         </div>
         <button class="btn btn-cyan" id="refreshBtn">🔄 Ανανέωση</button>
@@ -144,47 +190,52 @@
       </section>
     `;
 
+    root.querySelectorAll('[data-cidx]').forEach((b) => {
+      b.onclick = () => {
+        activeChildIdx = Number(b.dataset.cidx);
+        renderDashboard();
+      };
+    });
+
     document.getElementById('refreshBtn').onclick = () => loadAndRender();
 
-    document.getElementById('saveCfgBtn').onclick = async () => {
-      remoteState = Object.assign({}, remoteState, {
-        playerName: document.getElementById('cfgName').value.trim() || 'Ακαδημάκος',
-        realReward: document.getElementById('cfgReward').value.trim() || '4 ώρες στον υπολογιστή!',
-      });
-      await window.CLOUD.saveNow(currentUser.uid, remoteState);
-      showToast('✅ Αποθηκεύτηκε στο Cloud!');
+    async function saveChildPatch(patch, toastMsg) {
+      const updated = Object.assign({}, child, patch);
+      delete updated.uid;
+      await window.CLOUD.saveChildProgress(targetUid, updated);
+      children[activeChildIdx] = { uid: targetUid, ...updated, updatedAt: Date.now() };
+      showToast(toastMsg);
       renderDashboard();
-    };
+    }
 
-    document.getElementById('giftShieldBtn').onclick = async () => {
-      remoteState = Object.assign({}, remoteState, { shields: (remoteState.shields || 0) + 1 });
-      await window.CLOUD.saveNow(currentUser.uid, remoteState);
-      showToast('🛡️ Στάλθηκε +1 Ασπίδα Streak!');
-      renderDashboard();
-    };
+    document.getElementById('saveCfgBtn').onclick = () =>
+      saveChildPatch(
+        {
+          playerName: document.getElementById('cfgName').value.trim() || 'Ακαδημάκος',
+          realReward: document.getElementById('cfgReward').value.trim() || '4 ώρες στον υπολογιστή!',
+        },
+        '✅ Αποθηκεύτηκε στο Cloud!'
+      );
 
-    document.getElementById('giftCoinsBtn').onclick = async () => {
-      remoteState = Object.assign({}, remoteState, { coins: (remoteState.coins || 0) + 50 });
-      await window.CLOUD.saveNow(currentUser.uid, remoteState);
-      showToast('🪙 Στάλθηκαν +50 νομίσματα!');
-      renderDashboard();
-    };
+    document.getElementById('giftShieldBtn').onclick = () =>
+      saveChildPatch({ shields: (child.shields || 0) + 1 }, '🛡️ Στάλθηκε +1 Ασπίδα Streak!');
 
-    document.getElementById('resetCloudBtn').onclick = async () => {
+    document.getElementById('giftCoinsBtn').onclick = () =>
+      saveChildPatch({ coins: (child.coins || 0) + 50 }, '🪙 Στάλθηκαν +50 νομίσματα!');
+
+    document.getElementById('resetCloudBtn').onclick = () => {
       if (!confirm('Σίγουρα θέλετε να μηδενιστεί η πρόοδος στο Cloud;')) return;
-      remoteState = {
-        playerName: remoteState.playerName || 'Ακαδημάκος',
-        xp: 0, coins: 100, gems: 5, streak: 0, lastPlayDate: null, shields: 1,
-        realReward: remoteState.realReward || '4 ώρες στον υπολογιστή!',
-        owned: ['av_akadimakos', 'suit_none', 'pet_none', 'bg_default'],
-        equipped: { avatar: 'av_akadimakos', suit: 'suit_none', pet: 'pet_none', bg: 'bg_default' },
-        tracksDone: {}, revengeIds: [], revengeWins: 0, badges: [],
-        bestCombo: 0, sessionsCompleted: 0, examsCompleted: 0, lastExamScore: null,
-        bestSpeedScore: 0, bossWins: 0, skillStats: {}, masteredTheory: [], boughtCount: 0,
-      };
-      await window.CLOUD.saveNow(currentUser.uid, remoteState);
-      showToast('Η πρόοδος μηδενίστηκε.');
-      renderDashboard();
+      saveChildPatch(
+        {
+          xp: 0, coins: 100, gems: 5, streak: 0, lastPlayDate: null, shields: 1,
+          owned: ['av_akadimakos', 'suit_none', 'pet_none', 'bg_default'],
+          equipped: { avatar: 'av_akadimakos', suit: 'suit_none', pet: 'pet_none', bg: 'bg_default' },
+          tracksDone: {}, revengeIds: [], revengeWins: 0, badges: [],
+          bestCombo: 0, sessionsCompleted: 0, examsCompleted: 0, lastExamScore: null,
+          bestSpeedScore: 0, bossWins: 0, skillStats: {}, masteredTheory: [], boughtCount: 0,
+        },
+        'Η πρόοδος μηδενίστηκε.'
+      );
     };
   }
 
@@ -192,10 +243,16 @@
     if (!currentUser) return renderLogin();
     root.innerHTML = `<section class="card" style="text-align:center">⏳ Φόρτωση δεδομένων από το Cloud...</section>`;
     try {
-      remoteState = (await window.CLOUD.loadProgress(currentUser.uid)) || {};
+      const list = await window.CLOUD.loadChildrenByParentEmail(currentUser.email);
+      // Fallback: if this account IS the child account itself, still let it view its own doc
+      if (list.length === 0) {
+        const own = await window.CLOUD.loadProgress(currentUser.uid);
+        if (own) list.push({ uid: currentUser.uid, ...own });
+      }
+      children = list;
       renderDashboard();
     } catch (err) {
-      root.innerHTML = `<section class="card" style="text-align:center"><p style="color:#fb7185">${err.message}</p><button class="btn btn-cyan" id="retryBtn">Ξαναδοκίμασε</button></section>`;
+      root.innerHTML = `<section class="card" style="text-align:center"><p style="color:#fb7185">${err.message}</p><p style="font-size:0.82rem;color:#94a3b8">Έλεγξε ότι ενημέρωσες τα Firestore Rules με το πεδίο <code>parentEmail</code>.</p><button class="btn btn-cyan" id="retryBtn">Ξαναδοκίμασε</button></section>`;
       document.getElementById('retryBtn').onclick = () => loadAndRender();
     }
   }
