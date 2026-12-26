@@ -1,0 +1,18 @@
+{
+  "name": "my.nijoogami.ats — Neon Racing Academy",
+  "short_name": "nijoogami.ats",
+  "description": "Παιχνίδι προετοιμασίας για τα Πρότυπα Γυμνάσια με ROBO-TURBO, Pit Stop κάρτες θεωρίας & Arcade!",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#070914",
+  "theme_color": "#070914",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

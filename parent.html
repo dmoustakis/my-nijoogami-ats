@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Πίνακας Γονέα — my.nijoogami.ats</title>
+  <meta name="theme-color" content="#070914" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .parent-wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 20px 14px 60px;
+      position: relative;
+      z-index: 2;
+    }
+    .parent-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .parent-badge {
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.2);
+      color: #e9d5ff;
+      border: 1px solid rgba(168, 85, 247, 0.5);
+    }
+  </style>
+</head>
+<body data-bg="default">
+  <div class="parent-wrap">
+    <div class="parent-header">
+      <div>
+        <div class="parent-badge">👨‍👩‍👦 ΠΥΛΗ ΓΟΝΕΑ</div>
+        <h1 style="margin:6px 0 0;font-size:1.55rem">my.nijoogami<span class="neon-cyan">.ats</span></h1>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="index.html" class="btn btn-ghost" style="text-decoration:none">🎮 Εφαρμογή Παιδιού</a>
+        <button class="btn btn-ghost" id="parentLogoutBtn" style="display:none">🚪 Έξοδος</button>
+      </div>
+    </div>
+
+    <div id="parentRoot"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="cloud.js"></script>
+  <script src="theory.js"></script>
+  <script src="data.js"></script>
+  <script src="parent.js"></script>
+</body>
+</html>

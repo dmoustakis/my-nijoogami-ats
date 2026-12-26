@@ -1,0 +1,113 @@
+// Firebase Auth + Firestore Cloud Sync for my.nijoogami.ats
+(function () {
+  const firebaseConfig = {
+    apiKey: 'AIzaSyBn9D4rlbd8pr1jw9mTM2h47RM04C8k0dg',
+    authDomain: 'my-nijoogami-ats.firebaseapp.com',
+    projectId: 'my-nijoogami-ats',
+    storageBucket: 'my-nijoogami-ats.firebasestorage.app',
+    messagingSenderId: '455362739147',
+    appId: '1:455362739147:web:f5a4d2ddbdc07b0b2c544e',
+  };
+
+  let auth = null;
+  let db = null;
+  let saveTimer = null;
+  let ready = false;
+
+  try {
+    if (window.firebase && typeof window.firebase.initializeApp === 'function') {
+      if (!window.firebase.apps || window.firebase.apps.length === 0) {
+        window.firebase.initializeApp(firebaseConfig);
+      }
+      auth = window.firebase.auth();
+      db = window.firebase.firestore();
+      ready = true;
+    }
+  } catch (err) {
+    console.warn('Firebase init skipped:', err);
+  }
+
+  function friendlyError(err) {
+    const code = (err && err.code) || '';
+    if (code === 'auth/email-already-in-use') return 'Αυτό το email χρησιμοποιείται ήδη. Δοκίμασε «Σύνδεση»!';
+    if (code === 'auth/invalid-email') return 'Το email δεν είναι έγκυρο.';
+    if (code === 'auth/weak-password') return 'Ο κωδικός πρέπει να έχει τουλάχιστον 6 χαρακτήρες.';
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      return 'Λάθος email ή κωδικός.';
+    }
+    if (code === 'auth/network-request-failed') return 'Δεν υπάρχει σύνδεση στο internet.';
+    if (code === 'permission-denied') return 'Δεν υπάρχουν δικαιώματα στο Firestore — έλεγξε τα Rules!';
+    return (err && err.message) || 'Κάτι πήγε στραβά. Ξαναδοκίμασε!';
+  }
+
+  window.CLOUD = {
+    isAvailable() {
+      return ready;
+    },
+    getCurrentUser() {
+      return ready && auth ? auth.currentUser : null;
+    },
+    onAuthChange(cb) {
+      if (!ready || !auth) {
+        cb(null);
+        return;
+      }
+      auth.onAuthStateChanged(cb);
+    },
+    async signUp(email, password) {
+      if (!ready) throw new Error('Το Cloud δεν είναι διαθέσιμο (έλεγξε το internet).');
+      try {
+        const res = await auth.createUserWithEmailAndPassword(email.trim(), password);
+        return res.user;
+      } catch (err) {
+        throw new Error(friendlyError(err));
+      }
+    },
+    async signIn(email, password) {
+      if (!ready) throw new Error('Το Cloud δεν είναι διαθέσιμο (έλεγξε το internet).');
+      try {
+        const res = await auth.signInWithEmailAndPassword(email.trim(), password);
+        return res.user;
+      } catch (err) {
+        throw new Error(friendlyError(err));
+      }
+    },
+    async signOut() {
+      if (!ready || !auth) return;
+      await auth.signOut();
+    },
+    async loadProgress(uid) {
+      if (!ready || !db || !uid) return null;
+      const snap = await db.collection('users').doc(uid).get();
+      return snap.exists ? snap.data() : null;
+    },
+    scheduleSave(uid, stateObj) {
+      if (!ready || !db || !uid) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        try {
+          await db.collection('users').doc(uid).set(
+            {
+              ...stateObj,
+              updatedAt: Date.now(),
+            },
+            { merge: true }
+          );
+        } catch (err) {
+          console.warn('Cloud save failed:', err);
+        }
+      }, 1100);
+    },
+    async saveNow(uid, stateObj) {
+      if (!ready || !db || !uid) return;
+      clearTimeout(saveTimer);
+      await db.collection('users').doc(uid).set(
+        {
+          ...stateObj,
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      );
+    },
+  };
+})();
