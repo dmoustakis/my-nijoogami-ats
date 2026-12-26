@@ -363,6 +363,89 @@
 
   // ================= VIEWS =================
 
+  function getSmartRecommendation() {
+    const entries = Object.entries(DATA.skillLabels).map(([skill, label]) => {
+      const s = state.skillStats[skill] || { ok: 0, total: 0, timeSum: 0, fastWrong: 0 };
+      const pct = s.total > 0 ? Math.round((s.ok / s.total) * 100) : null;
+      return { skill, label, ok: s.ok, total: s.total, pct, fastWrong: s.fastWrong || 0 };
+    });
+
+    const tested = entries.filter((e) => e.total >= 2);
+    if (!state.diagnosticReport && tested.length < 3) {
+      return {
+        type: 'diagnostic',
+        skills: [],
+        theoryCard: null,
+        badge: 'Πρώτο βήμα',
+        title: '🩺 Ξεκίνα με το Διαγνωστικό!',
+        msg: 'Κάνε το σύντομο Διαγνωστικό (14 ερωτήσεις) ώστε να φτιάξω τεστ κομμένα και ραμμένα στα μέτρα σου!',
+        btnLabel: '🚀 Κάνε Διαγνωστικό',
+      };
+    }
+
+    const weakest = tested
+      .slice()
+      .sort((a, b) => (a.pct - b.pct) || (b.fastWrong - a.fastWrong));
+
+    const weak = weakest.filter((e) => e.pct < 75 || e.fastWrong >= 2).slice(0, 2);
+    if (weak.length > 0) {
+      const top = weak[0];
+      const cards = (window.THEORY_CARDS || []).filter((c) => c.skill === top.skill);
+      const unmastered = cards.find((c) => !(state.masteredTheory || []).includes(c.id));
+      const theoryCard = unmastered || cards[0] || null;
+      const msg = top.fastWrong >= 2 && top.pct < 70
+        ? `Στην ενότητα «${top.label}» έφυγες λίγο γρήγορα! Πάμε ένα ήρεμο προσαρμοσμένο τεστ για να το απογειώσεις;`
+        : `Στο «${top.label}» (${top.pct}%) έχουμε χώρο για +XP! Έφτιαξα ένα προσαρμοσμένο τεστ${weak[1] ? ` μαζί με «${weak[1].label}»` : ''} για σένα.`;
+      return {
+        type: 'adaptive',
+        skills: weak.map((w) => w.skill),
+        theoryCard,
+        badge: `Δυναμικό • ${top.pct}%`,
+        title: `🎯 Συμβουλή Coach: ${top.label}`,
+        msg,
+        btnLabel: '🚀 Προσαρμοσμένο Τεστ (8 ερ.)',
+      };
+    }
+
+    return {
+      type: 'levelup',
+      skills: [],
+      theoryCard: null,
+      badge: 'Όλα δυνατά! 🔥',
+      title: '🏆 Σούπερ Επίπεδο! Πάμε για Level Up;',
+      msg: 'Όλες οι ενότητες που δοκίμασες είναι δυνατές! Κάνε ένα προσαρμοσμένο τεστ ταχύτητας ή βάλε στόχο μια Προσομοίωση.',
+      btnLabel: '⚡ Μικτό Τεστ Πρωταθλητή',
+    };
+  }
+
+  function startAdaptiveTest(targetSkills = []) {
+    SFX.click();
+    let pool = [];
+    if (targetSkills.length > 0) {
+      // 6 questions from weak skills (prioritizing revenge/wrong ones) + 2 confidence-builders
+      const weakQs = DATA.questions.filter((q) => targetSkills.includes(q.skill));
+      const revengeFirst = shuffle(weakQs.filter((q) => (state.revengeIds || []).includes(q.id)));
+      const restWeak = shuffle(weakQs.filter((q) => !(state.revengeIds || []).includes(q.id)));
+      const pickedWeak = [...revengeFirst, ...restWeak].slice(0, 6);
+      const pickedIds = new Set(pickedWeak.map((q) => q.id));
+      const strongBoost = shuffle(DATA.questions.filter((q) => !pickedIds.has(q.id))).slice(0, 8 - pickedWeak.length);
+      pool = shuffle([...pickedWeak, ...strongBoost]);
+    } else {
+      pool = shuffle(DATA.questions).slice(0, 8);
+    }
+
+    const label = targetSkills.length > 0
+      ? `🎯 Προσαρμοσμένο: ${targetSkills.map((s) => DATA.skillLabels[s]).join(' & ')}`
+      : '⚡ Τεστ Πρωταθλητή';
+
+    launchQuiz({
+      mode: 'adaptive',
+      title: label,
+      questions: pool,
+      allowHelps: true,
+    });
+  }
+
   function renderHome(main) {
     ensureDailyAndWeekly();
     const { lv, cur, need } = getLevel(state.xp);
@@ -376,6 +459,7 @@
     const qDefs = window.EXTRAS ? window.EXTRAS.dailyQuestDefs : [];
     const allQuestsDone = qDefs.length > 0 && qDefs.every((q) => (state.dailyQuests[q.id] || 0) >= q.target);
     const chestReady = allQuestsDone && !state.dailyQuests.chestOpened;
+    const rec = getSmartRecommendation();
 
     main.innerHTML = `
       <section class="card hero-card">
@@ -423,6 +507,18 @@
         ${chestReady ? `
           <button class="btn btn-pink" id="openChestBtn" style="width:100%;margin-top:6px">🎁 Άνοιξε το Neon Mystery Chest!</button>
         ` : ''}
+      </section>
+
+      <section class="card" style="border-color:rgba(163,230,53,0.5);background:linear-gradient(135deg,rgba(163,230,53,0.12),rgba(34,211,238,0.1))">
+        <div class="goal-head">
+          <div class="goal-title" style="color:#a3e635">${rec.title}</div>
+          <span class="ac-badge" style="color:#d9f99d">${rec.badge}</span>
+        </div>
+        <p style="font-size:0.86rem;color:#e2e8f0;margin:0 0 10px">${rec.msg}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button class="btn btn-lime" id="smartActionBtn">${rec.btnLabel}</button>
+          ${rec.theoryCard ? `<button class="btn btn-ghost" onclick="window.openTheoryModal('${rec.theoryCard.id}')">⚡ Δες το Μυστικό: ${rec.theoryCard.title}</button>` : ''}
+        </div>
       </section>
 
       <section class="dual-goals" style="margin-bottom:14px">
@@ -542,6 +638,10 @@
     document.getElementById('btnGoArcade').onclick = () => navigate('arcade');
     document.getElementById('btnDiagnostic').onclick = () => startDiagnostic();
     document.getElementById('btnGoTheory').onclick = () => navigate('theory');
+    document.getElementById('smartActionBtn').onclick = () => {
+      if (rec.type === 'diagnostic') startDiagnostic();
+      else startAdaptiveTest(rec.skills);
+    };
     const chestBtn = document.getElementById('openChestBtn');
     if (chestBtn) {
       chestBtn.onclick = () => {
@@ -1787,6 +1887,11 @@
     } else if (qz.mode === 'revenge') {
       coins *= 2;
       headline = '🔁 Ρεβάνς Ολοκληρώθηκε!';
+    } else if (qz.mode === 'adaptive') {
+      xp += 25;
+      coins += 20;
+      headline = '🎯 Προσαρμοσμένη Προπόνηση Ολοκληρώθηκε!';
+      sub = `Σωστές: ${qz.correct} / ${total} (${pct}%) — η συμβουλή στην Αρχική ανανεώθηκε δυναμικά!`;
     } else if (qz.mode === 'diagnostic') {
       state.diagnosticReport = {
         date: todayStr(),
