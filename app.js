@@ -768,6 +768,7 @@
         allowHelps: false,
       });
     };
+  }
 
   function renderShop(main) {
     const cats = [
