@@ -973,6 +973,17 @@
             <p class="ac-desc">Νέα, μοναδική ερώτηση επί τόπου στο ύφος των Πρότυπων!</p>
           </div>
         </button>
+
+        <button class="action-card" id="mgFriendBattle" style="border-color:rgba(52,211,153,0.6);background:linear-gradient(135deg,rgba(52,211,153,0.2),rgba(34,211,238,0.16))">
+          <div class="ac-top">
+            <span class="ac-emoji">⚔️</span>
+            <span class="ac-badge" style="color:#a3e635">Viber / Link</span>
+          </div>
+          <div>
+            <h3 class="ac-title">Κόντρα με Φίλο!</h3>
+            <p class="ac-desc">Παίξε 10 ερωτήσεις, στείλε το link στον φίλο σου &amp; δες ποιος νίκησε!</p>
+          </div>
+        </button>
       </div>
     `;
 
@@ -983,6 +994,7 @@
     document.getElementById('mgVocabHub').onclick = () => navigate('vocab');
     document.getElementById('mgFamilyDuel').onclick = () => startFamilyDuel();
     document.getElementById('mgInfiniteAI').onclick = () => openInfiniteAiPicker();
+    document.getElementById('mgFriendBattle').onclick = () => openFriendBattleModal();
   }
 
   function renderVocabHub(main) {
@@ -1535,6 +1547,92 @@
     });
   }
 
+  // --- Friend Battle (Shareable Link / Code — zero personal data!) ---
+  function encodeBattle(payload) {
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    bytes.forEach((b) => (bin += String.fromCharCode(b)));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decodeBattle(code) {
+    try {
+      const b64 = String(code || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(b64);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      if (!data || !Array.isArray(data.ids) || data.ids.length < 1 || data.ids.length > 20) return null;
+      return {
+        n: String(data.n || 'Φίλος').slice(0, 24),
+        ids: data.ids.filter((id) => DATA.questions.some((q) => q.id === id)),
+        s: Number(data.s) || 0,
+        t: Number(data.t) || 0,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function startFriendBattle(challenger = null) {
+    SFX.click();
+    let qs;
+    if (challenger && challenger.ids.length > 0) {
+      qs = challenger.ids.map((id) => DATA.questions.find((q) => q.id === id)).filter(Boolean);
+    } else {
+      const lang5 = shuffle(DATA.questions.filter((q) => q.subject === 'lang' && !q.passageId)).slice(0, 5);
+      const math5 = shuffle(DATA.questions.filter((q) => q.subject === 'math' && !q.passageId)).slice(0, 5);
+      qs = shuffle([...lang5, ...math5]);
+    }
+    launchQuiz({
+      mode: 'friend_battle',
+      title: challenger ? `⚔️ Κόντρα με ${challenger.n}` : '⚔️ Κόντρα με Φίλο',
+      questions: qs,
+      allowHelps: false,
+      challenger,
+    });
+  }
+
+  function openFriendBattleModal() {
+    SFX.click();
+    openModal(`
+      <div>
+        <div style="font-size:2.4rem">⚔️</div>
+        <h3 style="margin:6px 0;color:#22d3ee">Κόντρα με Φίλο!</h3>
+        <p style="font-size:0.84rem;color:#cbd5e1;margin:0 0 14px">
+          Παίζετε τις <strong>ίδιες 10 ερωτήσεις</strong> (5 Γλώσσα + 5 Μαθηματικά) χωρίς να μοιράζεστε email ή προσωπικά στοιχεία!
+        </p>
+        <div style="display:grid;gap:8px;margin-bottom:14px">
+          <button class="btn btn-cyan" id="fbNewBtn">🚀 Φτιάξε Νέα Πρόκληση (10 ερ.)</button>
+        </div>
+        <div style="text-align:left;border-top:1px solid rgba(148,163,184,0.2);padding-top:12px">
+          <label class="skill-meta" for="fbCodeIn">🔑 Έχεις κωδικό ή link από φίλο;</label>
+          <div style="display:flex;gap:6px">
+            <input class="input" id="fbCodeIn" placeholder="Κάνε paste τον κωδικό..." />
+            <button class="btn btn-lime" id="fbJoinBtn">Πάμε!</button>
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <button class="btn btn-ghost" onclick="window.closeModal()">Κλείσιμο</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('fbNewBtn').onclick = () => { closeModal(); startFriendBattle(null); };
+    document.getElementById('fbJoinBtn').onclick = () => {
+      let raw = document.getElementById('fbCodeIn').value.trim();
+      if (raw.includes('battle=')) {
+        raw = raw.split('battle=')[1].split('&')[0];
+      }
+      const ch = decodeBattle(raw);
+      if (!ch || ch.ids.length === 0) {
+        showToast('⚠️ Μη έγκυρος κωδικός πρόκλησης!');
+        return;
+      }
+      closeModal();
+      startFriendBattle(ch);
+    };
+  }
+
   function startFamilyDuel() {
     SFX.click();
     const qs = shuffle(DATA.questions.filter((q) => !q.passageId)).slice(0, 10);
@@ -2071,6 +2169,31 @@
       xp = 60 + qz.kidScore * 15;
       coins = 50 + qz.kidScore * 12;
       gems = qz.kidScore >= qz.parentScore ? 2 : 1;
+    } else if (qz.mode === 'friend_battle') {
+      const elapsedTotal = qz.startedAt ? Math.max(1, Math.round((Date.now() - qz.startedAt) / 1000)) : 0;
+      const ch = qz.challenger;
+      xp = 50 + qz.correct * 16;
+      coins = 40 + qz.correct * 12;
+      gems = qz.correct >= 7 ? 2 : 1;
+      const myCode = encodeBattle({
+        n: String(state.playerName || 'Παίκτης').slice(0, 24),
+        ids: qz.questions.map((x) => x.id),
+        s: qz.correct,
+        t: elapsedTotal,
+      });
+      const base = `${location.origin}${location.pathname}`;
+      const shareUrl = `${base}?battle=${myCode}`;
+      if (ch) {
+        const myWin = qz.correct > ch.s || (qz.correct === ch.s && elapsedTotal < ch.t);
+        const tie = qz.correct === ch.s && elapsedTotal === ch.t;
+        headline = tie ? '🤝 Απόλυτη Ισοπαλία!' : myWin ? `🏆 Νίκησες τον ${ch.n}!` : `👏 Νίκησε ο ${ch.n}!`;
+        sub = `${state.playerName}: ${qz.correct}/${total} (${elapsedTotal}") vs ${ch.n}: ${ch.s}/${total} (${ch.t}")`;
+      } else {
+        headline = `⚔️ Σκορ Πρόκλησης: ${qz.correct}/${total} (${elapsedTotal}")`;
+        sub = 'Στείλε το link στον φίλο σου για να παίξει τις ΙΔΙΕΣ 10 ερωτήσεις!';
+      }
+      qz._shareUrl = shareUrl;
+      qz._shareCode = myCode;
     } else if (qz.mode === 'vocab_challenge' && qz.vocabId) {
       if (!state.vocabDone) state.vocabDone = [];
       if (!state.vocabDone.includes(qz.vocabId)) {
@@ -2160,12 +2283,26 @@
           <div class="kpi"><div class="kpi-val">+${gems}</div><div class="kpi-lbl">Διαμάντια 💎</div></div>
         </div>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px">
+          ${qz._shareUrl ? `<button class="btn btn-pink" id="copyBattleBtn">📤 Αντιγραφή Link για Φίλο</button>` : ''}
           <button class="btn btn-cyan" id="resHomeBtn">🏠 Αρχική</button>
           <button class="btn btn-pink" id="resMapBtn">🗺️ Πίστες</button>
           <button class="btn btn-lime" id="resArcadeBtn">🎮 Arcade</button>
         </div>
       </section>
     `;
+
+    const cb = document.getElementById('copyBattleBtn');
+    if (cb) {
+      cb.onclick = async () => {
+        const msg = `⚔️ Σε προκαλώ στο my.nijoogami.ats! Παίξε τις ίδιες 10 ερωτήσεις:\n${qz._shareUrl}`;
+        try {
+          await navigator.clipboard.writeText(msg);
+          showToast('📤 Αντιγράφηκε! Στείλ’ το στο Viber/WhatsApp!');
+        } catch {
+          prompt('Αντέγραψε το link:', qz._shareUrl);
+        }
+      };
+    }
 
     document.getElementById('resHomeBtn').onclick = () => navigate('home');
     document.getElementById('resMapBtn').onclick = () => navigate('map');
@@ -2383,6 +2520,35 @@
 
   // Boot!
   navigate('home');
+
+  // Auto-open Friend Battle challenge if launched via ?battle=... link
+  try {
+    const bp = new URLSearchParams(location.search).get('battle');
+    if (bp) {
+      const ch = decodeBattle(bp);
+      if (ch && ch.ids.length > 0) {
+        history.replaceState({}, '', location.pathname);
+        setTimeout(() => {
+          openModal(`
+            <div style="font-size:2.6rem">⚔️</div>
+            <h3 style="margin:6px 0;color:#22d3ee">Πρόκληση από ${esc(ch.n)}!</h3>
+            <p style="font-size:0.9rem;color:#cbd5e1">
+              Σκορ να νικήσεις: <strong>${ch.s}/${ch.ids.length}</strong> σε <strong>${ch.t}"</strong>.<br/>
+              Ίδιες ακριβώς ερωτήσεις! Είσαι έτοιμος;
+            </p>
+            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-pink" id="acceptBattleBtn">⚔️ Αποδοχή!</button>
+              <button class="btn btn-ghost" onclick="window.closeModal()">Αργότερα</button>
+            </div>
+          `);
+          document.getElementById('acceptBattleBtn').onclick = () => {
+            closeModal();
+            startFriendBattle(ch);
+          };
+        }, 350);
+      }
+    }
+  } catch {}
 
   // Listen to Firebase Auth state with strict per-UID isolation
   if (window.CLOUD && window.CLOUD.isAvailable()) {
