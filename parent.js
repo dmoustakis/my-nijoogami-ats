@@ -472,13 +472,48 @@
 
   async function loadAndRender() {
     if (!currentUser) return renderLogin();
+    logoutBtn.style.display = 'inline-flex';
+    if (passBtn) passBtn.style.display = 'inline-flex';
     root.innerHTML = `<section class="card" style="text-align:center">⏳ Φόρτωση δεδομένων από το Cloud...</section>`;
     try {
       children = await window.CLOUD.loadChildrenByParentEmail(currentUser.email);
       renderDashboard();
     } catch (err) {
-      root.innerHTML = `<section class="card" style="text-align:center"><p style="color:#fb7185">${esc(err.message)}</p><p style="font-size:0.82rem;color:#94a3b8">Έλεγξε ότι ενημέρωσες τα Firestore Rules με το πεδίο <code>parentEmail</code>.</p><button class="btn btn-cyan" id="retryBtn">Ξαναδοκίμασε</button></section>`;
-      document.getElementById('retryBtn').onclick = () => loadAndRender();
+      const needsVerify = currentUser && !currentUser.emailVerified;
+      root.innerHTML = `
+        <section class="card" style="text-align:center;max-width:560px;margin:16px auto">
+          <p style="color:#fb7185;font-weight:800;margin-top:0">${esc(err.message)}</p>
+          ${needsVerify ? `
+            <div style="padding:12px;border-radius:12px;background:rgba(251,191,36,0.12);border:1px solid var(--amber);margin:12px 0">
+              <div style="font-weight:900;color:#fde68a;margin-bottom:4px">📧 Το email σου (${esc(currentUser.email)}) δεν έχει επιβεβαιωθεί ακόμα!</div>
+              <p style="font-size:0.84rem;color:#fef3c7;margin:0 0 10px">
+                Πάτα το κουμπί από κάτω, άνοιξε το email επιβεβαίωσης (έλεγξε και τα <strong>spam</strong>), πάτα το link και μετά κάνε <strong>Έξοδος → Σύνδεση</strong>.
+              </p>
+              <button class="btn btn-lime" id="errVerifyBtn">📨 Στείλε Email Επιβεβαίωσης</button>
+            </div>
+          ` : `
+            <p style="font-size:0.82rem;color:#94a3b8">
+              Έλεγξε στο Firebase Console ότι έκανες <strong>Publish</strong> τα rules από το <code>firestore.rules</code>
+              και ότι το παιδί έχει γράψει το email <strong>${esc(currentUser.email)}</strong> στο πεδίο «Email Γονέα».
+            </p>
+          `}
+          <button class="btn btn-cyan" id="retryBtn">🔄 Ξαναδοκίμασε</button>
+        </section>`;
+      const evb = document.getElementById('errVerifyBtn');
+      if (evb) {
+        evb.onclick = async () => {
+          try {
+            await window.CLOUD.sendVerificationEmail();
+            showToast('📨 Στάλθηκε! Έλεγξε εισερχόμενα & spam.');
+          } catch (e2) {
+            showToast(e2.message || 'Σφάλμα αποστολής');
+          }
+        };
+      }
+      document.getElementById('retryBtn').onclick = async () => {
+        try { await currentUser.reload(); } catch {}
+        loadAndRender();
+      };
     }
   }
 
