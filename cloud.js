@@ -72,6 +72,26 @@
         throw new Error(friendlyError(err));
       }
     },
+    async resetPassword(email) {
+      if (!ready) throw new Error('Το Cloud δεν είναι διαθέσιμο (έλεγξε το internet).');
+      const clean = String(email || '').trim();
+      if (!clean) throw new Error('Γράψε πρώτα το email σου στο πεδίο από πάνω!');
+      try {
+        await auth.sendPasswordResetEmail(clean);
+      } catch (err) {
+        throw new Error(friendlyError(err));
+      }
+    },
+    async sendVerificationEmail() {
+      if (!ready || !auth || !auth.currentUser) {
+        throw new Error('Δεν είσαι συνδεδεμένος.');
+      }
+      try {
+        await auth.currentUser.sendEmailVerification();
+      } catch (err) {
+        throw new Error(friendlyError(err));
+      }
+    },
     async getIdToken() {
       if (!ready || !auth || !auth.currentUser) return null;
       try {

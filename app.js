@@ -2371,6 +2371,7 @@
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
           <button class="btn btn-cyan" id="authSignInBtn">🔑 Σύνδεση</button>
           <button class="btn btn-pink" id="authSignUpBtn">✨ Νέος Λογαριασμός</button>
+          <button class="btn btn-ghost" id="authResetBtn">📩 Ξέχασα κωδικό</button>
           <button class="btn btn-ghost" onclick="window.closeModal()">Αργότερα</button>
         </div>
       </div>
@@ -2378,6 +2379,18 @@
 
     const errBox = document.getElementById('authErr');
     const showErr = (m) => { errBox.textContent = m; errBox.classList.add('show'); };
+
+    document.getElementById('authResetBtn').onclick = async () => {
+      const email = document.getElementById('authEmail').value.trim();
+      if (!email) return showErr('Γράψε πρώτα το email σου στο πεδίο από πάνω!');
+      errBox.classList.remove('show');
+      try {
+        await window.CLOUD.resetPassword(email);
+        showToast('📩 Στάλθηκε email αλλαγής κωδικού! Έλεγξε τα εισερχόμενα/spam.');
+      } catch (err) {
+        showErr(err.message);
+      }
+    };
 
     async function doAuth(isSignUp) {
       const email = document.getElementById('authEmail').value.trim();

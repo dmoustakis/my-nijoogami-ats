@@ -94,9 +94,21 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
           <button class="btn btn-cyan" id="pLoginBtn">🔑 Σύνδεση</button>
           <button class="btn btn-pink" id="pSignUpBtn">✨ Νέος Λογαριασμός Γονέα</button>
+          <button class="btn btn-ghost" id="pResetBtn">📩 Ξέχασα κωδικό</button>
         </div>
       </section>
     `;
+
+    document.getElementById('pResetBtn').onclick = async () => {
+      const email = document.getElementById('pEmail').value.trim();
+      if (!email) return renderLogin('Γράψε πρώτα το email σου στο πεδίο από πάνω!');
+      try {
+        await window.CLOUD.resetPassword(email);
+        showToast('📩 Στάλθηκε email αλλαγής κωδικού! Έλεγξε τα εισερχόμενα/spam.');
+      } catch (err) {
+        renderLogin(err.message);
+      }
+    };
 
     async function doAuth(isSignUp) {
       const email = document.getElementById('pEmail').value.trim();
@@ -116,7 +128,17 @@
 
   function renderNoChildren() {
     logoutBtn.style.display = 'inline-flex';
+    const needsVerify = currentUser && !currentUser.emailVerified;
     root.innerHTML = `
+      ${needsVerify ? `
+        <section class="card" style="max-width:560px;margin:0 auto 14px;border-color:var(--amber);background:rgba(251,191,36,0.12);text-align:center">
+          <div style="font-weight:900;color:#fde68a;margin-bottom:6px">📧 Επιβεβαίωση Email Γονέα</div>
+          <p style="font-size:0.86rem;color:#fef3c7;margin:0 0 10px">
+            Αν ενεργοποίησες τα ασφαλή <code>firestore.rules</code>, το email σου πρέπει να επιβεβαιωθεί μία φορά για να βλέπεις το παιδί.
+          </p>
+          <button class="btn btn-lime" id="sendVerifyBtn">📨 Στείλε Email Επιβεβαίωσης</button>
+        </section>
+      ` : ''}
       <section class="card" style="max-width:560px;margin:20px auto;text-align:center">
         <div style="font-size:2.6rem">🔗</div>
         <h2 style="margin:6px 0">Δεν έχει συνδεθεί ακόμα παιδί</h2>
@@ -135,6 +157,17 @@
       </section>
     `;
     document.getElementById('retryChildrenBtn').onclick = () => loadAndRender();
+    const vb = document.getElementById('sendVerifyBtn');
+    if (vb) {
+      vb.onclick = async () => {
+        try {
+          await window.CLOUD.sendVerificationEmail();
+          showToast('📨 Στάλθηκε email επιβεβαίωσης! Πάτα το link και μετά ξανασυνδέσου.');
+        } catch (err) {
+          showToast(err.message || 'Σφάλμα αποστολής');
+        }
+      };
+    }
   }
 
   function renderDashboard() {
