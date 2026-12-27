@@ -7,6 +7,15 @@
   let children = [];
   let activeChildIdx = 0;
 
+  function esc(val) {
+    return String(val === null || val === undefined ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function showToast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
@@ -44,22 +53,23 @@
     const total = (sObj && sObj.total) || 0;
     const ok = (sObj && sObj.ok) || 0;
     const timeSum = (sObj && sObj.timeSum) || 0;
+    const timedCount = (sObj && sObj.timedCount) !== undefined ? sObj.timedCount : total;
     const fastWrong = (sObj && sObj.fastWrong) || 0;
     const pct = total > 0 ? Math.round((ok / total) * 100) : 0;
-    const avgSec = total > 0 && timeSum > 0 ? Math.round(timeSum / total) : null;
+    const avgSec = timedCount > 0 && timeSum > 0 ? Math.round(timeSum / timedCount) : null;
 
-    if (total < 3) {
-      return { level: 'none', color: '#94a3b8', badge: '⚪ Λίγα δεδομένα', note: 'Χρειάζονται 3+ απαντήσεις για ασφαλές συμπέρασμα.', avgSec, pct };
+    if (total < 4) {
+      return { level: 'none', color: '#94a3b8', badge: '⚪ Λίγα δεδομένα', note: 'Χρειάζονται 4+ ανεξάρτητες απαντήσεις για ένδειξη.', avgSec, pct };
     }
     if (pct >= 80) {
       const fastTag = avgSec !== null && avgSec <= 20 ? ' (γρήγορος & ακριβής!)' : '';
-      return { level: 'strong', color: '#a3e635', badge: '🟢 Δυνατό σημείο', note: `Δεν υπάρχει έλλειψη${fastTag}.`, avgSec, pct };
+      return { level: 'strong', color: '#a3e635', badge: '🟢 Δυνατό σημείο', note: `Πολύ καλή εικόνα στις τελευταίες απαντήσεις${fastTag}.`, avgSec, pct };
     }
     if (fastWrong >= 2 && pct < 70) {
-      return { level: 'rush', color: '#fb923c', badge: '🟠 Βιασύνη', note: `Έκανε ${fastWrong} λάθη σε ≤6" — χρειάζεται πιο ήρεμη ανάγνωση.`, avgSec, pct };
+      return { level: 'rush', color: '#fb923c', badge: '🟠 Γρήγορα λάθη', note: `Παρατηρήθηκαν ${fastWrong} λάθη σε ≤6" — αξίζει μια πιο ήρεμη ανάγνωση.`, avgSec, pct };
     }
     if (pct < 55) {
-      return { level: 'gap', color: '#fb7185', badge: '🔴 Έλλειψη', note: 'Προτείνεται η αντίστοιχη κάρτα Pit Stop & επανάληψη.', avgSec, pct };
+      return { level: 'gap', color: '#fb7185', badge: '🔴 Ένδειξη έλλειψης', note: 'Προτείνεται η αντίστοιχη κάρτα Pit Stop & επανάληψη.', avgSec, pct };
     }
     if (avgSec !== null && avgSec >= 45) {
       return { level: 'slow', color: '#fde68a', badge: '🟡 Θέλει ρυθμό', note: 'Καλή κατανόηση, αλλά χρειάζεται λίγη περισσότερη ταχύτητα.', avgSec, pct };
@@ -140,6 +150,8 @@
     const totalFastWrong = Object.values(stats).reduce((s, x) => s + (x.fastWrong || 0), 0);
     const acc = totalAns > 0 ? Math.round((totalOk / totalAns) * 100) : 0;
     const tStats = st.timeStats || {};
+    const curWk = window.EXTRAS ? window.EXTRAS.getWeekKey() : null;
+    const weeklySec = curWk && tStats.weekKey === curWk ? (tStats.weeklySec || 0) : 0;
     const avgQSec = (tStats.totalTimed || 0) > 0 ? Math.round((tStats.totalSec || 0) / tStats.totalTimed) : 0;
     const streak = st.streak || 0;
     const tracksCount = Object.keys(st.tracksDone || {}).length;
@@ -170,9 +182,9 @@
 
       <section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-color:var(--lime)">
         <div>
-          <div style="font-size:0.8rem;color:#94a3b8">Γονέας: <strong>${currentUser.email}</strong></div>
-          <div style="font-size:1.15rem;font-weight:900">Πρόοδος: <span class="neon-cyan">${st.playerName || 'Ακαδημάκος'}</span></div>
-          <div style="font-size:0.78rem;color:#a3e635">Τελευταίος συγχρονισμός: ${formatDate(st.updatedAt)}</div>
+          <div style="font-size:0.8rem;color:#94a3b8">Γονέας: <strong>${esc(currentUser.email)}</strong></div>
+          <div style="font-size:1.15rem;font-weight:900">Πρόοδος: <span class="neon-cyan">${esc(st.playerName || 'Ακαδημάκος')}</span></div>
+          <div style="font-size:0.78rem;color:#a3e635">Τελευταίος συγχρονισμός: ${esc(formatDate(st.updatedAt))}</div>
         </div>
         <button class="btn btn-cyan" id="refreshBtn">🔄 Ανανέωση</button>
       </section>
@@ -184,9 +196,9 @@
         <div class="kpi"><div class="kpi-val">${st.lastExamScore !== null && st.lastExamScore !== undefined ? st.lastExamScore + '/100' : '—'}</div><div class="kpi-lbl">Τελ. Προσομ.</div></div>
         <div class="kpi"><div class="kpi-val">${theoryCount}/${theoryTotal}</div><div class="kpi-lbl">Θεωρία ⚡</div></div>
         <div class="kpi"><div class="kpi-val">${tracksCount}/${DATA.tracks.length}</div><div class="kpi-lbl">Πίστες</div></div>
-        <div class="kpi"><div class="kpi-val">${formatDuration(tStats.weeklySec || 0)}</div><div class="kpi-lbl">Χρόνος Εβδ.</div></div>
+        <div class="kpi"><div class="kpi-val">${formatDuration(weeklySec)}</div><div class="kpi-lbl">Χρόνος Εβδ.</div></div>
         <div class="kpi"><div class="kpi-val">${avgQSec > 0 ? formatDuration(avgQSec) : '—'}</div><div class="kpi-lbl">Μ.Ο./Ερώτηση</div></div>
-        <div class="kpi"><div class="kpi-val" style="color:${totalFastWrong >= 3 ? '#fb923c' : '#22d3ee'}">${totalFastWrong}</div><div class="kpi-lbl">Βιαστικά Λάθη</div></div>
+        <div class="kpi"><div class="kpi-val" style="color:${totalFastWrong >= 3 ? '#fb923c' : '#22d3ee'}">${totalFastWrong}</div><div class="kpi-lbl">Γρήγορα Λάθη</div></div>
       </div>
 
       <section class="card" style="border-color:rgba(34,211,238,0.45);background:linear-gradient(135deg,rgba(34,211,238,0.12),rgba(15,23,42,0.94))">
@@ -280,10 +292,10 @@
           <h3 style="margin-top:0">🎁 Αιτήματα Κουπονιών (Αναμένουν έγκριση!)</h3>
           ${st.couponRequests.filter((r) => r.status === 'pending').map((r) => `
             <div class="quest-row" style="justify-content:space-between;flex-wrap:wrap">
-              <span class="quest-info">${r.icon || '🎁'} <strong>${r.name}</strong> (${r.price}🪙 • ${r.date || ''})</span>
+              <span class="quest-info">${esc(r.icon || '🎁')} <strong>${esc(r.name)}</strong> (${Number(r.price) || 0}🪙 • ${esc(r.date || '')})</span>
               <div style="display:flex;gap:6px">
-                <button class="btn btn-lime" style="padding:5px 10px;font-size:0.78rem" data-app-req="${r.id}">✅ Έγκριση</button>
-                <button class="btn btn-ghost" style="padding:5px 10px;font-size:0.78rem" data-rej-req="${r.id}">↩️ Απόρριψη</button>
+                <button class="btn btn-lime" style="padding:5px 10px;font-size:0.78rem" data-app-req="${esc(r.id)}">✅ Έγκριση</button>
+                <button class="btn btn-ghost" style="padding:5px 10px;font-size:0.78rem" data-rej-req="${esc(r.id)}">↩️ Απόρριψη</button>
               </div>
             </div>
           `).join('')}
@@ -293,17 +305,17 @@
       <section class="card">
         <h3 style="margin-top:0">🎁 Δύο Στόχοι, Δύο Βραβεία (Μόνο για Γονέα)</h3>
         <label class="skill-meta" for="cfgName">Όνομα παιδιού</label>
-        <input class="input" id="cfgName" value="${st.playerName || 'Ακαδημάκος'}" style="margin-bottom:10px" />
+        <input class="input" id="cfgName" value="${esc(st.playerName || 'Ακαδημάκος')}" style="margin-bottom:10px" />
         <label class="skill-meta" for="cfgReward">🔥 Μικρός Στόχος (7 ημέρες σερί)</label>
-        <input class="input" id="cfgReward" value="${st.realReward || '4 ώρες στον υπολογιστή!'}" style="margin-bottom:10px" />
+        <input class="input" id="cfgReward" value="${esc(st.realReward || '4 ώρες στον υπολογιστή!')}" style="margin-bottom:10px" />
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:12px">
           <div>
             <label class="skill-meta" for="cfgBigTitle">🏆 Μεγάλος Στόχος (βραβείο)</label>
-            <input class="input" id="cfgBigTitle" value="${st.bigGoalTitle || 'Μεγάλο Βραβείο (μαζί με γονιό!)'}" />
+            <input class="input" id="cfgBigTitle" value="${esc(st.bigGoalTitle || 'Μεγάλο Βραβείο (μαζί με γονιό!)')}" />
           </div>
           <div>
             <label class="skill-meta" for="cfgBigXp">Στόχος XP</label>
-            <input class="input" type="number" id="cfgBigXp" value="${st.bigGoalXp || 2000}" />
+            <input class="input" type="number" id="cfgBigXp" value="${Number(st.bigGoalXp) || 2000}" />
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
@@ -325,10 +337,9 @@
     document.getElementById('refreshBtn').onclick = () => loadAndRender();
 
     async function saveChildPatch(patch, toastMsg) {
-      const updated = Object.assign({}, child, patch);
-      delete updated.uid;
-      await window.CLOUD.saveChildProgress(targetUid, updated);
-      children[activeChildIdx] = { uid: targetUid, ...updated, updatedAt: Date.now() };
+      // Send ONLY the changed fields to Firestore so we never clobber child's newer XP!
+      await window.CLOUD.patchChildFields(targetUid, patch);
+      children[activeChildIdx] = { ...child, ...patch, updatedAt: Date.now() };
       showToast(toastMsg);
       renderDashboard();
     }
@@ -381,7 +392,12 @@
           bestCombo: 0, sessionsCompleted: 0, examsCompleted: 0, lastExamScore: null,
           bestSpeedScore: 0, bossWins: 0, skillStats: {}, masteredTheory: [], boughtCount: 0,
           examHistory: [], diagnosticReport: null, vocabDone: [], duelsPlayed: 0,
+          riddleDate: null, riddleSolvedToday: false,
+          dailyQuests: { date: null, math5: 0, theory1: 0, play1: 0, chestOpened: false },
+          weeklyXp: { week: null, xp: 0 },
+          couponRequests: [],
           timeStats: { totalSec: 0, weekKey: null, weeklySec: 0, totalTimed: 0 },
+          resetVersion: (child.resetVersion || 0) + 1,
         },
         'Η πρόοδος μηδενίστηκε.'
       );
@@ -392,16 +408,10 @@
     if (!currentUser) return renderLogin();
     root.innerHTML = `<section class="card" style="text-align:center">⏳ Φόρτωση δεδομένων από το Cloud...</section>`;
     try {
-      const list = await window.CLOUD.loadChildrenByParentEmail(currentUser.email);
-      // Fallback: if this account IS the child account itself, still let it view its own doc
-      if (list.length === 0) {
-        const own = await window.CLOUD.loadProgress(currentUser.uid);
-        if (own) list.push({ uid: currentUser.uid, ...own });
-      }
-      children = list;
+      children = await window.CLOUD.loadChildrenByParentEmail(currentUser.email);
       renderDashboard();
     } catch (err) {
-      root.innerHTML = `<section class="card" style="text-align:center"><p style="color:#fb7185">${err.message}</p><p style="font-size:0.82rem;color:#94a3b8">Έλεγξε ότι ενημέρωσες τα Firestore Rules με το πεδίο <code>parentEmail</code>.</p><button class="btn btn-cyan" id="retryBtn">Ξαναδοκίμασε</button></section>`;
+      root.innerHTML = `<section class="card" style="text-align:center"><p style="color:#fb7185">${esc(err.message)}</p><p style="font-size:0.82rem;color:#94a3b8">Έλεγξε ότι ενημέρωσες τα Firestore Rules με το πεδίο <code>parentEmail</code>.</p><button class="btn btn-cyan" id="retryBtn">Ξαναδοκίμασε</button></section>`;
       document.getElementById('retryBtn').onclick = () => loadAndRender();
     }
   }

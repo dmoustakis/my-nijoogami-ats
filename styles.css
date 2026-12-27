@@ -915,6 +915,8 @@ body::before {
 .modal-card {
   width: 100%;
   max-width: 480px;
+  max-height: 90dvh;
+  overflow-y: auto;
   background: #0f162e;
   border: 1px solid var(--cyan);
   border-radius: 22px;
@@ -967,6 +969,14 @@ body::before {
   .s-dot { font-size: 0.65rem; padding: 5px 2px; }
   .nav-btn { font-size: 1.1rem; }
   .nav-btn small { font-size: 0.6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Pit Stop Turbo Theory Flip-Cards */

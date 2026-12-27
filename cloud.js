@@ -72,9 +72,21 @@
         throw new Error(friendlyError(err));
       }
     },
+    async getIdToken() {
+      if (!ready || !auth || !auth.currentUser) return null;
+      try {
+        return await auth.currentUser.getIdToken();
+      } catch {
+        return null;
+      }
+    },
     async signOut() {
+      clearTimeout(saveTimer);
       if (!ready || !auth) return;
       await auth.signOut();
+    },
+    cancelPendingSave() {
+      clearTimeout(saveTimer);
     },
     async loadProgress(uid) {
       if (!ready || !db || !uid) return null;
@@ -89,15 +101,19 @@
       snap.forEach((doc) => list.push({ uid: doc.id, ...doc.data() }));
       return list;
     },
-    async saveChildProgress(childUid, stateObj) {
-      if (!ready || !db || !childUid) return;
+    // Sends ONLY the changed fields (true patch) so parent edits never overwrite child's latest XP!
+    async patchChildFields(childUid, patch) {
+      if (!ready || !db || !childUid || !patch || typeof patch !== 'object') return;
       await db.collection('users').doc(childUid).set(
         {
-          ...stateObj,
+          ...patch,
           updatedAt: Date.now(),
         },
         { merge: true }
       );
+    },
+    async saveChildProgress(childUid, stateObj) {
+      return this.patchChildFields(childUid, stateObj);
     },
     scheduleSave(uid, stateObj) {
       if (!ready || !db || !uid) return;

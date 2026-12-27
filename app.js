@@ -2,6 +2,22 @@
 (function () {
   const DATA = window.APP_DATA;
   const SAVE_KEY = 'my_nijoogami_ats_v1';
+  let cloudUser = null;
+  let cloudReady = false;
+  let isAiChatSending = false;
+
+  function storageKeyFor(uid) {
+    return uid ? `${SAVE_KEY}_uid_${uid}` : `${SAVE_KEY}_guest`;
+  }
+
+  function esc(val) {
+    return String(val === null || val === undefined ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   const defaultState = () => ({
     playerName: 'Ακαδημάκος',
@@ -48,13 +64,12 @@
     timeStats: { totalSec: 0, weekKey: null, weeklySec: 0, totalTimed: 0 },
   });
 
-  let state = loadState();
+  let state = loadState(null);
   let currentView = 'home';
   let activeQuiz = null;
   let timerHandle = null;
   let shopTab = 'avatar';
   let theoryTab = 'all';
-  let cloudUser = null;
 
   // --- Helpers ---
   function todayStr() {
@@ -69,19 +84,20 @@
     return Math.round((db - da) / 86400000);
   }
 
-  function loadState() {
+  function loadState(uid = null) {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(storageKeyFor(uid));
       if (raw) return Object.assign(defaultState(), JSON.parse(raw));
     } catch {}
     return defaultState();
   }
 
   function saveState() {
+    const key = storageKeyFor(cloudUser ? cloudUser.uid : null);
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      localStorage.setItem(key, JSON.stringify(state));
     } catch {}
-    if (cloudUser && window.CLOUD) {
+    if (cloudUser && cloudReady && window.CLOUD) {
       window.CLOUD.scheduleSave(cloudUser.uid, state);
     }
   }
@@ -258,11 +274,14 @@
     }
     if (!skill || skill === 'mixed') return;
     if (!state.skillStats[skill]) {
-      state.skillStats[skill] = { ok: 0, total: 0, timeSum: 0, fastWrong: 0 };
+      state.skillStats[skill] = { ok: 0, total: 0, timeSum: 0, timedCount: 0, fastWrong: 0 };
     }
     const st = state.skillStats[skill];
     st.total += 1;
-    st.timeSum = (st.timeSum || 0) + sec;
+    if (sec > 0) {
+      st.timeSum = (st.timeSum || 0) + sec;
+      st.timedCount = (st.timedCount || 0) + 1;
+    }
     if (ok) {
       st.ok += 1;
     } else if (sec > 0 && sec <= 6) {
@@ -470,8 +489,8 @@
         </div>
         <div class="hero-info">
           <h1>
-            <span>Γεια σου, <span class="neon-cyan">${state.playerName}</span>!</span>
-            <span class="rank-chip">${getRankName(lv)}</span>
+            <span>Γεια σου, <span class="neon-cyan">${esc(state.playerName)}</span>!</span>
+            <span class="rank-chip">${esc(getRankName(lv))}</span>
           </h1>
           <div class="xp-row">
             <span>Επίπεδο ${lv}</span>
@@ -524,7 +543,7 @@
       <section class="dual-goals" style="margin-bottom:14px">
         <div class="card goal-card" style="margin-bottom:0">
           <div class="goal-head">
-            <div class="goal-title">🔥 Μικρός Στόχος: ${state.realReward}</div>
+            <div class="goal-title">🔥 Μικρός Στόχος: ${esc(state.realReward)}</div>
             <span class="ac-badge" style="color:${goalMet ? '#a3e635' : '#fde68a'}">
               ${goalMet ? '✅ OK!' : `${state.streak} / 7`}
             </span>
@@ -540,7 +559,7 @@
 
         <div class="card" style="margin-bottom:0;border-color:rgba(168,85,247,0.5);background:linear-gradient(135deg,rgba(168,85,247,0.16),rgba(34,211,238,0.12))">
           <div class="goal-head">
-            <div class="goal-title" style="color:#e9d5ff">🏆 Μεγάλος Στόχος: ${state.bigGoalTitle || 'Μεγάλο Βραβείο'}</div>
+            <div class="goal-title" style="color:#e9d5ff">🏆 Μεγάλος Στόχος: ${esc(state.bigGoalTitle || 'Μεγάλο Βραβείο')}</div>
             <span class="ac-badge" style="color:${state.xp >= (state.bigGoalXp || 2000) ? '#a3e635' : '#e9d5ff'}">
               ${state.xp >= (state.bigGoalXp || 2000) ? '✅!' : `${Math.min(100, Math.round((state.xp / (state.bigGoalXp || 2000)) * 100))}%`}
             </span>
@@ -645,6 +664,12 @@
     const chestBtn = document.getElementById('openChestBtn');
     if (chestBtn) {
       chestBtn.onclick = () => {
+        ensureDailyAndWeekly();
+        const stillDone = qDefs.every((q) => (state.dailyQuests[q.id] || 0) >= q.target);
+        if (!stillDone || state.dailyQuests.chestOpened) {
+          renderHome(main);
+          return;
+        }
         state.dailyQuests.chestOpened = true;
         const prizes = [
           { coins: 120, gems: 2, shields: 0, text: '+120 🪙 & +2 💎' },
@@ -767,15 +792,18 @@
           SFX.correct(2);
           setRobotMsg('Τέλεια! Το κλείδωσες το μυστικό! ⚡🤖');
           if (!state.masteredTheory) state.masteredTheory = [];
+          bumpQuest('theory1', 1);
           if (!state.masteredTheory.includes(cid)) {
             state.masteredTheory.push(cid);
-            bumpQuest('theory1', 1);
             addRewards({ xp: 20, coins: 25, gems: 0 });
             recordPlayToday();
             checkBadges();
             launchConfetti(45);
             showToast('⚡ Μυστικό ξεκλειδώθηκε! +20 XP +25🪙');
             document.getElementById(`fc_${cid}`).classList.add('mastered');
+          } else {
+            saveState();
+            showToast('✅ Ωραία επανάληψη!');
           }
         } else {
           btn.classList.add('bad');
@@ -1029,10 +1057,10 @@
         <div class="grid-3">
           ${coupons.map((cp) => `
             <div class="shop-item">
-              <div class="shop-icon">${cp.icon || '🎁'}</div>
-              <div class="shop-name">${cp.name}</div>
-              <div class="shop-price">${cp.price} 🪙</div>
-              <button class="btn btn-pink" data-redeem="${cp.id}">Εξαργύρωση</button>
+              <div class="shop-icon">${esc(cp.icon || '🎁')}</div>
+              <div class="shop-name">${esc(cp.name)}</div>
+              <div class="shop-price">${Number(cp.price) || 0} 🪙</div>
+              <button class="btn btn-pink" data-redeem="${esc(cp.id)}">Εξαργύρωση</button>
             </div>
           `).join('')}
         </div>
@@ -1041,8 +1069,8 @@
             <h3 style="margin-top:0;font-size:0.96rem">📜 Τα αιτήματά μου</h3>
             ${reqs.slice().reverse().slice(0, 6).map((r) => `
               <div class="quest-row ${r.status === 'approved' ? 'done' : ''}">
-                <span>${r.icon || '🎁'}</span>
-                <span class="quest-info">${r.name}</span>
+                <span>${esc(r.icon || '🎁')}</span>
+                <span class="quest-info">${esc(r.name)}</span>
                 <span class="ac-badge">${r.status === 'approved' ? '✅ Εγκρίθηκε' : r.status === 'rejected' ? '↩️ Επιστροφή' : '⏳ Αναμονή'}</span>
               </div>
             `).join('')}
@@ -1074,7 +1102,7 @@
           launchConfetti(60);
           saveState();
           updateHUD();
-          showToast(`🎁 Ζήτησες «${cp.name}»! Στάλθηκε στον γονέα!`);
+          showToast(cloudUser ? `🎁 Ζήτησες «${cp.name}»! Στάλθηκε στον γονέα!` : `⏳ Αποθηκεύτηκε τοπικά — συνδέσου (☁️) για να πάει στον γονέα!`);
           renderShop(main);
         };
       });
@@ -1390,9 +1418,14 @@
       </section>
     `;
     try {
+      const hdrs = { 'Content-Type': 'application/json' };
+      if (window.CLOUD && window.CLOUD.getIdToken) {
+        const tok = await window.CLOUD.getIdToken();
+        if (tok) hdrs.Authorization = `Bearer ${tok}`;
+      }
       const res = await fetch('/.netlify/functions/generate-question', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: hdrs,
         body: JSON.stringify({ topic, group }),
       });
       const data = await res.json();
@@ -1563,6 +1596,7 @@
     activeQuiz = {
       ...cfg,
       idx: 0,
+      answeredCount: 0,
       correct: 0,
       combo: 0,
       answered: false,
@@ -1571,15 +1605,16 @@
       helps5050: cfg.allowHelps ? 2 : 0,
       helpsHint: cfg.allowHelps ? 3 : 0,
       timeLeft: cfg.timeLimit || null,
+      endsAt: cfg.timeLimit ? Date.now() + cfg.timeLimit * 1000 : null,
       examScore: 0,
       startedAt: Date.now(),
       qShownAt: Date.now(),
     };
 
-    if (activeQuiz.timeLeft !== null) {
+    if (activeQuiz.endsAt !== null) {
       timerHandle = setInterval(() => {
-        if (!activeQuiz) return clearTimer();
-        activeQuiz.timeLeft -= 1;
+        if (!activeQuiz || !activeQuiz.endsAt) return clearTimer();
+        activeQuiz.timeLeft = Math.max(0, Math.round((activeQuiz.endsAt - Date.now()) / 1000));
         const tEl = document.getElementById('quizTimer');
         if (tEl) {
           tEl.textContent = formatTime(activeQuiz.timeLeft);
@@ -1589,7 +1624,7 @@
           clearTimer();
           finishQuiz();
         }
-      }, 1000);
+      }, 500);
     }
 
     renderQuizQuestion();
@@ -1676,13 +1711,13 @@
           </div>
         ` : ''}
 
-        <p class="q-prompt">${q.q}</p>
+        <p class="q-prompt">${esc(q.q)}</p>
 
         <div class="choices" id="choicesBox">
           ${q.options.map((opt, idx) => `
             <button class="choice-btn" data-idx="${idx}">
               <span class="choice-letter">${letters[idx]}</span>
-              <span>${opt}</span>
+              <span>${esc(opt)}</span>
             </button>
           `).join('')}
         </div>
@@ -1708,23 +1743,26 @@
     if (qz.allowHelps) {
       document.getElementById('btn5050').onclick = () => {
         if (qz.answered || qz.helps5050 <= 0) return;
+        const allBtns = [...main.querySelectorAll('.choice-btn')];
+        const activeWrongs = q.options
+          .map((_, i) => i)
+          .filter((i) => i !== q.ans && !allBtns[i].classList.contains('eliminated'));
+        if (activeWrongs.length <= 1) return;
         SFX.click();
         qz.helps5050 -= 1;
-        const wrongs = q.options.map((_, i) => i).filter((i) => i !== q.ans);
-        const toDrop = shuffle(wrongs).slice(0, 2);
+        const toDrop = shuffle(activeWrongs).slice(0, activeWrongs.length - 1);
         toDrop.forEach((i) => {
-          const btn = main.querySelector(`.choice-btn[data-idx="${i}"]`);
-          if (btn) btn.classList.add('eliminated');
+          if (allBtns[i]) allBtns[i].classList.add('eliminated');
         });
         document.getElementById('btn5050').textContent = `✂️ 50/50 (${qz.helps5050})`;
-        if (qz.helps5050 <= 0) document.getElementById('btn5050').disabled = true;
+        document.getElementById('btn5050').disabled = true;
       };
 
       document.getElementById('btnHint').onclick = () => {
         if (qz.answered || qz.helpsHint <= 0) return;
         SFX.click();
         qz.helpsHint -= 1;
-        document.getElementById('hintArea').innerHTML = `<div class="hint-box">🤖 <strong>ROBO-TURBO Tip:</strong> ${q.hint || 'Διάβασε προσεκτικά τι ζητάει η ερώτηση!'}</div>`;
+        document.getElementById('hintArea').innerHTML = `<div class="hint-box">🤖 <strong>ROBO-TURBO Tip:</strong> ${esc(q.hint || 'Διάβασε προσεκτικά τι ζητάει η ερώτηση!')}</div>`;
         document.getElementById('btnHint').textContent = `💡 Tip από ROBO-TURBO (${qz.helpsHint})`;
         if (qz.helpsHint <= 0) document.getElementById('btnHint').disabled = true;
       };
@@ -1743,12 +1781,17 @@
     const q = qz.questions[qz.idx];
     const ok = choiceIdx === q.ans;
     const elapsedSec = qz.qShownAt ? Math.max(1, Math.round((Date.now() - qz.qShownAt) / 1000)) : 0;
+    qz.answeredCount += 1;
     const btns = document.querySelectorAll('.choice-btn');
     btns.forEach((b) => (b.disabled = true));
-    btns[q.ans].classList.add('correct');
-    if (!ok) btns[choiceIdx].classList.add('wrong');
+    if (btns[q.ans]) btns[q.ans].classList.add('correct');
+    if (!ok && btns[choiceIdx]) btns[choiceIdx].classList.add('wrong');
 
-    recordSkill(q.skill, ok, elapsedSec);
+    // Exclude parent turns in VS mode and Speed mode from child's Coach stats
+    const isParentTurn = qz.mode === 'duel' && qz.idx % 2 === 1;
+    if (!isParentTurn && qz.mode !== 'speed') {
+      recordSkill(q.skill, ok, elapsedSec);
+    }
 
     if (qz.mode === 'diagnostic') {
       if (!qz.diagBySkill[q.skill]) qz.diagBySkill[q.skill] = { ok: 0, total: 0 };
@@ -1798,18 +1841,19 @@
         setRobotMsg(pickRandom(DATA.robotQuips.wrong));
       }
 
-      // add real exam question to revenge queue
-      if (q.id && !q.id.startsWith('wb_') && q.id !== 'riddle_today' && !state.revengeIds.includes(q.id)) {
+      // Only add resolvable DATA.questions IDs to revenge queue
+      const isStaticQ = DATA.questions.some((x) => x.id === q.id);
+      if (isStaticQ && !state.revengeIds.includes(q.id)) {
         state.revengeIds.push(q.id);
       }
     }
 
     saveState();
 
-    // Speed race auto-advances fast
+    // Speed race auto-advances fast (guard exact quiz instance)
     if (qz.mode === 'speed') {
       setTimeout(() => {
-        if (!activeQuiz) return;
+        if (activeQuiz !== qz) return;
         qz.answered = false;
         qz.idx += 1;
         renderQuizQuestion();
@@ -1827,7 +1871,7 @@
         <div style="font-weight:900;margin-bottom:4px;color:${ok ? '#34d399' : '#fb7185'}">
           ${ok ? '✅ Σωστό! Μπράβο!' : '❌ Λάθος — καλή προσπάθεια!'}
         </div>
-        <div>${q.explain || ''}</div>
+        <div>${esc(q.explain || '')}</div>
         <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">
           ${qz.mode === 'infinite_ai'
             ? `<button class="btn btn-pink" id="nextAiBtn">✨ Άλλη Άπειρη Ερώτηση!</button>
@@ -1870,8 +1914,10 @@
     bumpQuest('play1', 1);
     if (qz.mode === 'vocab_challenge') bumpQuest('theory1', 1);
 
-    const total = qz.mode === 'speed' ? Math.max(1, qz.idx) : qz.questions.length;
-    const pct = Math.round((qz.correct / total) * 100);
+    const total = (qz.mode === 'speed' || qz.mode === 'boss')
+      ? Math.max(1, qz.answeredCount || qz.correct)
+      : Math.max(1, qz.questions.length);
+    const pct = qz.questions.length === 0 ? 0 : Math.round((qz.correct / total) * 100);
 
     let xp = qz.correct * 18 + 15 + (qz.feverHits || 0) * 12;
     let coins = qz.correct * 14 + 10 + (qz.feverHits || 0) * 10;
@@ -2138,44 +2184,45 @@
     `);
     renderLog();
 
+    const sendAiBtnAuth = async (url, payload) => {
+      const hdrs = { 'Content-Type': 'application/json' };
+      if (window.CLOUD && window.CLOUD.getIdToken) {
+        const tok = await window.CLOUD.getIdToken();
+        if (tok) hdrs.Authorization = `Bearer ${tok}`;
+      }
+      return fetch(url, { method: 'POST', headers: hdrs, body: JSON.stringify(payload) });
+    };
+
     async function sendAi(text) {
+      if (isAiChatSending) return;
       const msg = (text !== undefined ? text : document.getElementById('aiInput').value).trim();
       if (!msg) return;
       const input = document.getElementById('aiInput');
       const sendBtn = document.getElementById('aiSendBtn');
       input.value = '';
-      aiHistory.push({ role: 'user', text: msg });
-      renderLog();
+      isAiChatSending = true;
       sendBtn.disabled = true;
-      aiHistory.push({ role: 'model', text: '⏳ Σκέφτομαι...' });
+      aiHistory.push({ role: 'user', text: msg });
+      const placeholder = { role: 'model', text: '⏳ Σκέφτομαι...' };
+      aiHistory.push(placeholder);
       renderLog();
 
       try {
-        const res = await fetch('/.netlify/functions/robo-turbo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: msg,
-            context: getActiveQuestionContext(),
-            history: aiHistory.slice(0, -2).slice(-6),
-          }),
+        const res = await sendAiBtnAuth('/.netlify/functions/robo-turbo', {
+          message: msg,
+          context: getActiveQuestionContext(),
+          history: aiHistory.filter((m) => m !== placeholder).slice(-7, -1),
         });
         const data = await res.json();
-        aiHistory.pop();
-        if (!res.ok) {
-          aiHistory.push({ role: 'model', text: `⚠️ ${data.error || 'Ο AI βοηθός δεν είναι διαθέσιμος αυτή τη στιγμή.'}` });
-        } else {
-          aiHistory.push({ role: 'model', text: data.reply });
-          SFX.correct(1);
-        }
+        placeholder.text = !res.ok
+          ? `⚠️ ${data.error || 'Ο AI βοηθός δεν είναι διαθέσιμος αυτή τη στιγμή.'}`
+          : data.reply;
+        if (res.ok) SFX.correct(1);
       } catch {
-        aiHistory.pop();
-        aiHistory.push({
-          role: 'model',
-          text: '📡 Ο AI ROBO-TURBO δουλεύει όταν ανοίγεις την εφαρμογή online στο Netlify με ρυθμισμένο το GEMINI_API_KEY!',
-        });
+        placeholder.text = '📡 Ο AI ROBO-TURBO χρειάζεται σύνδεση στο internet & ενεργοποίηση από τον γονέα!';
       }
-      sendBtn.disabled = false;
+      isAiChatSending = false;
+      if (sendBtn) sendBtn.disabled = false;
       renderLog();
     }
 
@@ -2202,33 +2249,49 @@
   document.getElementById('modalOverlay').onclick = (e) => {
     if (e.target.id === 'modalOverlay') closeModal();
   };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeModal();
+  });
 
   // Boot!
   navigate('home');
 
-  // Listen to Firebase Auth state and sync automatically
+  // Listen to Firebase Auth state with strict per-UID isolation
   if (window.CLOUD && window.CLOUD.isAvailable()) {
     window.CLOUD.onAuthChange(async (user) => {
+      if (window.CLOUD.cancelPendingSave) window.CLOUD.cancelPendingSave();
+      cloudReady = false;
       cloudUser = user;
       updateHUD();
       if (user) {
+        const uid = user.uid;
         try {
-          const remote = await window.CLOUD.loadProgress(user.uid);
-          if (remote && ((remote.xp || 0) >= (state.xp || 0) || (remote.updatedAt || 0) > 0 && state.sessionsCompleted === 0)) {
+          const remote = await window.CLOUD.loadProgress(uid);
+          if (!cloudUser || cloudUser.uid !== uid) return;
+          if (remote) {
             state = Object.assign(defaultState(), remote);
-            try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
-            showToast('☁️ Φορτώθηκε η πρόοδός σου!');
           } else {
-            await window.CLOUD.saveNow(user.uid, state);
-            showToast('☁️ Η τοπική πρόοδος ανέβηκε στο Cloud!');
+            state = loadState(uid);
           }
+          cloudReady = true;
+          try { localStorage.setItem(storageKeyFor(uid), JSON.stringify(state)); } catch {}
+          if (!remote) {
+            await window.CLOUD.saveNow(uid, state);
+          }
+          showToast('☁️ Φορτώθηκε η πρόοδός σου!');
           if (!activeQuiz) navigate(currentView);
           else updateHUD();
         } catch (err) {
           console.warn('Cloud sync error:', err);
+          state = loadState(uid);
+          cloudReady = true;
+          if (!activeQuiz) navigate(currentView);
         }
-      } else if (currentView === 'progress') {
-        navigate('progress');
+      } else {
+        state = loadState(null);
+        cloudReady = false;
+        if (!activeQuiz) navigate(currentView);
+        else updateHUD();
       }
     });
   }

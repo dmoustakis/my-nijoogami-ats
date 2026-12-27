@@ -1,28 +1,74 @@
-// Netlify Serverless Function: AI ROBO-TURBO (uses Gemini API securely via GEMINI_API_KEY env var)
+// Netlify Serverless Function: AI ROBO-TURBO
+// Protected with ALLOW_AI_FEATURES gate, Firebase ID token verification, CORS restriction & strict validation.
+const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyBn9D4rlbd8pr1jw9mTM2h47RM04C8k0dg';
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || 'https://my-nijoogami-ats.netlify.app';
+
 const SYSTEM_PROMPT = `Είσαι ο ROBO-TURBO, το σύμμαχο ρομπότ στην εκπαιδευτική εφαρμογή my.nijoogami.ats.
-Βοηθάς έναν έξυπνο μαθητή 11 ετών (ΣΤ' Δημοτικού) που προετοιμάζεται για τα Πρότυπα Γυμνάσια (Μαθηματικά & Νεοελληνική Γλώσσα) τον Μάιο του 2027.
+Βοηθάς έναν έξυπνο μαθητή (ΣΤ' Δημοτικού) που προετοιμάζεται για τα Πρότυπα Γυμνάσια (Μαθηματικά & Νεοελληνική Γλώσσα).
 Του αρέσουν οι αγώνες ταχύτητας, τα αυτοκίνητα, το ποδόσφαιρο (avatar: Ακαδημάκος) και το gaming.
 
 Κανόνες απάντησης:
-- Μίλα ΠΑΝΤΑ στα ελληνικά, φιλικά, ενθαρρυντικά και σύντομα (3–6 γραμμές, όχι κατεβατά!).
+- Μίλα ΠΑΝΤΑ στα ελληνικά, φιλικά, ενθαρρυντικά και σύντομα (3–6 γραμμές).
 - Χρησιμοποίησε απλές αναλογίες αγώνων/ποδοσφαίρου/gaming όπου ταιριάζει.
-- Αν ο μαθητής ρωτάει για μια ερώτηση που ΔΕΝ έχει απαντήσει ακόμα, ΜΗΝ του πεις κατευθείαν το γράμμα της σωστής απάντησης — δώσε του ένα έξυπνο βήμα ή hint για να τη βρει μόνος του!
-- Αν έχει ήδη απαντήσει ή ρωτάει θεωρία, εξήγησε καθαρά βήμα-βήμα με ένα μικρό παράδειγμα.
-- Κράτα θετική διάθεση (π.χ. 1-2 emoji το πολύ, χωρίς υπερβολή).`;
+- Αν ο μαθητής ρωτάει για μια ερώτηση που ΔΕΝ έχει απαντήσει ακόμα, ΜΗΝ του πεις το γράμμα της σωστής απάντησης — δώσε hint!
+- Αν έχει ήδη απαντήσει ή ρωτάει θεωρία, εξήγησε καθαρά βήμα-βήμα με ένα μικρό παράδειγμα.`;
+
+async function verifyFirebaseUser(authHeader) {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) return null;
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data && data.users && data.users[0]) || null;
+  } catch {
+    return null;
+  }
+}
 
 exports.handler = async (event) => {
+  const origin = (event.headers && (event.headers.origin || event.headers.Origin)) || '';
+  const allowOrigin = origin === ALLOWED_ORIGIN ? ALLOWED_ORIGIN : ALLOWED_ORIGIN;
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
   };
 
-  if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 204, headers, body: '' };
-  }
+  if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' };
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed' }) };
+  }
+
+  // P0-4 safety gate: AI features stay off unless parent explicitly enables them after reviewing terms.
+  if (process.env.ALLOW_AI_FEATURES !== 'true') {
+    return {
+      statusCode: 403,
+      headers,
+      body: JSON.stringify({
+        error: 'Οι AI λειτουργίες είναι προσωρινά απενεργοποιημένες από τις ρυθμίσεις ασφαλείας (ALLOW_AI_FEATURES).',
+      }),
+    };
+  }
+
+  const user = await verifyFirebaseUser(event.headers.authorization || event.headers.Authorization);
+  if (!user) {
+    return {
+      statusCode: 401,
+      headers,
+      body: JSON.stringify({ error: 'Απαιτείται σύνδεση χρήστη (☁️) για τη χρήση του AI.' }),
+    };
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -30,9 +76,7 @@ exports.handler = async (event) => {
     return {
       statusCode: 503,
       headers,
-      body: JSON.stringify({
-        error: 'Το GEMINI_API_KEY δεν έχει μπει ακόμα στο Netlify (Site configuration → Environment variables).',
-      }),
+      body: JSON.stringify({ error: 'Το GEMINI_API_KEY δεν έχει οριστεί στο Netlify.' }),
     };
   }
 
@@ -40,26 +84,33 @@ exports.handler = async (event) => {
   try {
     body = JSON.parse(event.body || '{}');
   } catch {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: 'Μη έγκυρο JSON.' }) };
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Μη έγκυρο αίτημα.' }) };
   }
 
-  const userMsg = String(body.message || '').trim().slice(0, 600);
+  const userMsg = typeof body.message === 'string' ? body.message.trim().slice(0, 600) : '';
   if (!userMsg) {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Γράψε πρώτα μια ερώτηση!' }) };
   }
 
-  const ctx = body.context ? `\n[Τρέχουσα ερώτηση στην οθόνη: ${String(body.context).slice(0, 800)}]` : '';
-  const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
+  const ctx = typeof body.context === 'string' && body.context.trim()
+    ? `\n[Τρέχουσα ερώτηση: ${body.context.trim().slice(0, 800)}]`
+    : '';
+
+  const history = Array.isArray(body.history)
+    ? body.history
+        .filter((m) => m && typeof m === 'object' && typeof m.text === 'string' && m.text.trim())
+        .slice(-6)
+    : [];
 
   const contents = [
     ...history.map((m) => ({
       role: m.role === 'model' ? 'model' : 'user',
-      parts: [{ text: String(m.text || '').slice(0, 600) }],
+      parts: [{ text: m.text.trim().slice(0, 600) }],
     })),
-    {
-      role: 'user',
-      parts: [{ text: `${userMsg}${ctx}` }],
-    },
+    { role: 'user', parts: [{ text: `${userMsg}${ctx}` }] },
   ];
 
   const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
@@ -72,11 +123,9 @@ exports.handler = async (event) => {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents,
-        generationConfig: {
-          temperature: 0.65,
-          maxOutputTokens: 380,
-        },
+        generationConfig: { temperature: 0.65, maxOutputTokens: 380 },
       }),
+      signal: AbortSignal.timeout(15000),
     });
 
     const data = await resp.json();
@@ -90,11 +139,11 @@ exports.handler = async (event) => {
       'Δεν κατάλαβα καλά το σήμα — ξαναρώτησέ με! 🤖';
 
     return { statusCode: 200, headers, body: JSON.stringify({ reply }) };
-  } catch (err) {
+  } catch {
     return {
-      statusCode: 500,
+      statusCode: 502,
       headers,
-      body: JSON.stringify({ error: 'Πρόβλημα σύνδεσης με το AI. Ξαναδοκίμασε σε λίγο!' }),
+      body: JSON.stringify({ error: 'Πρόβλημα σύνδεσης ή timeout με το AI. Ξαναδοκίμασε!' }),
     };
   }
 };
