@@ -1350,6 +1350,7 @@
         </div>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
           <button class="btn btn-cyan" onclick="window.openAuthModal()">${cloudUser ? '☁️ Συγχρονισμός Cloud' : '☁️ Σύνδεση Λογαριασμού'}</button>
+          <a href="manual.html" class="btn btn-ghost" style="text-decoration:none">📖 Οδηγός Χρήσης</a>
         </div>
       </section>
     `;

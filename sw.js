@@ -1,9 +1,10 @@
 const CACHE_PREFIX = 'nijoogami-ats-';
-const CACHE = `${CACHE_PREFIX}v16`;
+const CACHE = `${CACHE_PREFIX}v17`;
 const ASSETS = [
   './',
   './index.html',
   './parent.html',
+  './manual.html',
   './styles.css',
   './sound.js',
   './cloud.js',

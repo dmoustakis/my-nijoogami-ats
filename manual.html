@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Οδηγός Χρήσης — my.nijoogami.ats</title>
+  <meta name="theme-color" content="#070914" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .manual-wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 20px 14px 60px;
+      position: relative;
+      z-index: 2;
+    }
+    .manual-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .manual-card h2 {
+      margin: 0 0 10px;
+      font-size: 1.2rem;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .manual-card h3 {
+      margin: 14px 0 6px;
+      font-size: 1rem;
+      color: #fde68a;
+    }
+    .manual-card p, .manual-card li {
+      font-size: 0.94rem;
+      color: #e2e8f0;
+      line-height: 1.55;
+    }
+    .manual-card ul, .manual-card ol {
+      margin: 6px 0 10px;
+      padding-left: 20px;
+    }
+    .manual-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 0.88rem;
+    }
+    .manual-table th, .manual-table td {
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    .manual-table th {
+      background: rgba(34, 211, 238, 0.14);
+      color: #cffafe;
+    }
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .toc a {
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(15, 22, 46, 0.9);
+      border: 1px solid var(--border);
+      color: #bae6fd;
+    }
+    .toc a:hover { border-color: var(--cyan); color: #fff; }
+    .tip-box {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(163, 230, 53, 0.12);
+      border-left: 3px solid var(--lime);
+      font-size: 0.88rem;
+      color: #ecfccb;
+      margin: 10px 0;
+    }
+    .warn-box {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(251, 191, 36, 0.12);
+      border-left: 3px solid var(--amber);
+      font-size: 0.88rem;
+      color: #fef3c7;
+      margin: 10px 0;
+    }
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      body::before, .no-print { display: none !important; }
+      .card { background: #fff !important; color: #111 !important; border: 1px solid #ccc !important; box-shadow: none !important; break-inside: avoid; }
+      .manual-card h2 { color: #0369a1 !important; }
+      .manual-card h3 { color: #92400e !important; }
+      .manual-card p, .manual-card li, .manual-table td { color: #111 !important; }
+      .manual-table th { background: #e0f2fe !important; color: #0c4a6e !important; }
+      .tip-box, .warn-box { background: #f8fafc !important; color: #111 !important; border-left-color: #333 !important; }
+    }
+  </style>
+</head>
+<body data-bg="default">
+  <div class="manual-wrap">
+    <div class="manual-head">
+      <div>
+        <span class="ac-badge" style="color:#a3e635">📖 ΕΠΙΣΗΜΟΣ ΟΔΗΓΟΣ ΧΡΗΣΗΣ</span>
+        <h1 style="margin:6px 0 0;font-size:1.6rem">my.nijoogami<span class="neon-cyan">.ats</span></h1>
+      </div>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-cyan" onclick="window.print()">🖨️ Εκτύπωση / PDF</button>
+        <a href="index.html" class="btn btn-ghost" style="text-decoration:none">🎮 Παιδί</a>
+        <a href="parent.html" class="btn btn-ghost" style="text-decoration:none">👨‍👩‍👦 Γονέας</a>
+      </div>
+    </div>
+
+    <!-- Intro -->
+    <section class="card manual-card">
+      <h2>🏎️ Τι είναι το my.nijoogami.ats</h2>
+      <p>
+        Μια παιχνιδοποιημένη εφαρμογή προετοιμασίας για τις εξετάσεις εισαγωγής στα <strong>Πρότυπα Γυμνάσια</strong> (Μάιος 2027),
+        σχεδιασμένη με βάση τις ιδέες του ίδιου του μαθητή («Ακαδημάκος»): <strong>αγώνες ταχύτητας, σκοτεινό neon στυλ, ποδόσφαιρο &amp; σύμμαχο ρομπότ ROBO-TURBO</strong>.
+      </p>
+      <div class="kpi-grid" style="margin-top:12px">
+        <div class="kpi"><div class="kpi-val">154</div><div class="kpi-lbl">Ερωτήσεις (77/77)</div></div>
+        <div class="kpi"><div class="kpi-val">6</div><div class="kpi-lbl">Κείμενα Κατανόησης</div></div>
+        <div class="kpi"><div class="kpi-val">16</div><div class="kpi-lbl">Κάρτες Θεωρίας</div></div>
+        <div class="kpi"><div class="kpi-val">72</div><div class="kpi-lbl">Λέξεις (12 Άθλοι)</div></div>
+        <div class="kpi"><div class="kpi-val">16</div><div class="kpi-lbl">Τρόπαια / Badges</div></div>
+      </div>
+      <div class="toc no-print">
+        <a href="#install">📲 Εγκατάσταση</a>
+        <a href="#accounts">☁️ Λογαριασμοί</a>
+        <a href="#kid">🎮 Οδηγός Παιδιού</a>
+        <a href="#arcade">🕹️ Arcade &amp; Κόντρες</a>
+        <a href="#parent">👨‍👩‍👦 Πύλη Γονέα</a>
+        <a href="#plan">🗓️ Εβδομαδιαίο Πλάνο</a>
+        <a href="#faq">❓ FAQ &amp; Ασφάλεια</a>
+      </div>
+    </section>
+
+    <!-- Install -->
+    <section class="card manual-card" id="install">
+      <h2>📲 1. Εγκατάσταση σαν κανονική εφαρμογή (PWA)</h2>
+      <p>Δεν χρειάζεται Play Store ή App Store! Ανοίξτε το <strong>https://my-nijoogami-ats.netlify.app</strong>:</p>
+      <ul>
+        <li><strong>Android (Chrome):</strong> Μενού <code>⋮</code> → <strong>«Εγκατάσταση εφαρμογής»</strong> (ή «Προσθήκη στην αρχική οθόνη»).</li>
+        <li><strong>iPhone / iPad (Safari):</strong> Κουμπί <strong>Κοινοποίησης</strong> → <strong>«Προσθήκη στην οθόνη Αφετηρίας»</strong>.</li>
+        <li><strong>Υπολογιστής (Chrome / Edge):</strong> Εικονίδιο εγκατάστασης δεξιά στη γραμμή διευθύνσεων.</li>
+      </ul>
+      <div class="tip-box">
+        💡 <strong>Tip:</strong> Το εικονίδιο <strong>N.ats</strong> μπαίνει στην οθόνη, ανοίγει σε πλήρη οθόνη χωρίς γραμμή browser και δουλεύει <strong>και offline</strong> για το στατικό υλικό!
+      </div>
+    </section>
+
+    <!-- Accounts -->
+    <section class="card manual-card" id="accounts">
+      <h2>☁️ 2. Λογαριασμοί Παιδιού &amp; Γονέα (Cloud Sync)</h2>
+      <p>Η εφαρμογή χρησιμοποιεί <strong>δύο ξεχωριστούς λογαριασμούς</strong> (Firebase Auth + Firestore) ώστε να συγχρονίζεται σε κινητό, tablet και PC:</p>
+      <ol>
+        <li><strong>Παιδί (<code>index.html</code>):</strong> Πατάει το εικονίδιο <strong>☁️</strong> πάνω δεξιά → φτιάχνει λογαριασμό (ή συνδέεται).</li>
+        <li><strong>Σύνδεση με Γονέα:</strong> Μέσα στο ίδιο παράθυρο <strong>☁️ / ✅</strong>, συμπληρώνει το πεδίο <strong>«Email Γονέα»</strong> (με πεζά) → πατάει <strong>«💾 Αποθήκευση &amp; Sync»</strong>.</li>
+        <li><strong>Γονέας (<code>parent.html</code>):</strong> Ανοίγει το <strong>https://my-nijoogami-ats.netlify.app/parent.html</strong>, φτιάχνει το <strong>δικό του</strong> email/password (και επιβεβαιώνει το email του αν ενεργοποιηθεί το `email_verified` rule) και βλέπει <strong>live</strong> την πρόοδο του παιδιού!</li>
+      </ol>
+      <h3>Τι σημαίνει το εικονίδιο Cloud πάνω δεξιά:</h3>
+      <table class="manual-table">
+        <tr><th>Εικονίδιο</th><th>Σημασία</th></tr>
+        <tr><td><strong>☁️</strong></td><td>Χωρίς σύνδεση χρήστη (η πρόοδος σώζεται μόνο σε αυτή τη συσκευή).</td></tr>
+        <tr><td><strong>⏳</strong></td><td>Αποστολή αλλαγών στο Cloud...</td></tr>
+        <tr><td><strong>✅</strong></td><td>Όλα συγχρονισμένα με ασφάλεια!</td></tr>
+        <tr><td><strong>⚠️</strong></td><td>Σφάλμα συγχρονισμού (έλεγξε το internet — πάτα το για επανάληψη).</td></tr>
+      </table>
+    </section>
+
+    <!-- Kid Guide -->
+    <section class="card manual-card" id="kid">
+      <h2>🎮 3. Οδηγός για το Παιδί</h2>
+      <h3>🏠 Αρχική Οθόνη</h3>
+      <ul>
+        <li><strong>Κάρτα Ήρωα &amp; Αμαξιού:</strong> Δείχνει avatar (<em>Ακαδημάκος</em>), στολή, pet, Level/XP και το <strong>αμάξι που εξελίσσεται</strong> (<em>Street Rookie → Mythic Plasma</em>).</li>
+        <li><strong>🎯 3 Καθημερινές Αποστολές &amp; Mystery Chest:</strong> 5 σωστές στα Μαθηματικά + 1 κάρτα Pit Stop (ή Άθλος Λέξεων) + 1 ολοκληρωμένη αποστολή = <strong>🎁 Σεντούκι Έκπληξη!</strong></li>
+        <li><strong>🎯 Συμβουλή Coach (Δυναμική):</strong> Προτείνει αυτόματα <strong>Προσαρμοσμένο Τεστ 8 ερωτήσεων</strong> στις ενότητες που θέλουν λίγη ενίσχυση!</li>
+        <li><strong>🔥 Μικρός &amp; 🏆 Μεγάλος Στόχος:</strong> Παρακολουθεί το εβδομαδιαίο σερί (7 μέρες) και τον μεγάλο στόχο XP που συμφωνήσατε με τον γονέα.</li>
+        <li><strong>🚀 Ημερήσια Αποστολή (~10'):</strong> 8 μικτές ερωτήσεις με `50/50` και `Tip από ROBO-TURBO`.</li>
+        <li><strong>🔁 Ρεβάνς:</strong> Εδώ μαζεύονται τα παλιά λάθη — νίκησέ τα για διπλά νομίσματα!</li>
+        <li><strong>🩺 Διαγνωστικό Εκκίνησης (14 ερ.):</strong> Περιλαμβάνει και <strong>1 ολόκληρο κείμενο κατανόησης</strong> + όλες τις δεξιότητες. Στέλνει αναφορά στον γονέα!</li>
+        <li><strong>🎓 Πλήρης Προσομοίωση (3 Σετ • 40 ερ. • 150'):</strong> Αληθινό <strong>Exam Mode</strong> — χωρίς άμεσες απαντήσεις, χωρίς AI, με παλέτα <code>1..40</code>, Προηγούμενη/Επόμενη και <strong>Υποβολή</strong> στο τέλος (βαθμός <code>/100</code>, Ομάδα Α' 2μ. &amp; Β' 3μ.).</li>
+      </ul>
+
+      <h3>🗺️ Πίστες &amp; ⚡ Pit Stop (Θεωρία)</h3>
+      <ul>
+        <li><strong>8 Πίστες:</strong> Ξεκλειδώνουν μία-μία (1–3 αστέρια) ανά θεματική ενότητα.</li>
+        <li><strong>⚡ Θεωρία (Pit Stop):</strong> <strong>16 αναποδογυριζόμενες κάρτες</strong> (8 Γλώσσα + 8 Μαθηματικά) με 2–3 κοφτούς κανόνες, 1 παράδειγμα, 1 <em>παγίδα εξετάσεων</em> και 1 γρήγορη ερώτηση (+20 XP &amp; +25🪙 την πρώτη φορά).</li>
+      </ul>
+
+      <h3>🛒 Shop, Δώρα &amp; 🏆 Τρόπαια</h3>
+      <ul>
+        <li>Ξεκλείδωμα <strong>Avatar, Στολών, Pets, Φόντων Neon</strong> &amp; <strong>🛡️ Ασπίδας Streak</strong> (σώζει το σερί αν χαθεί μια μέρα!).</li>
+        <li><strong>🎁 Καρτέλα «Δώρα» (Κουπόνια):</strong> Εξαργύρωση νομισμάτων σε πραγματικές ανταμοιβές — το αίτημα πάει στον γονέα για έγκριση!</li>
+        <li><strong>📊 Πρόοδος:</strong> Δυνατά σημεία, επόμενος στόχος και <strong>Εβδομαδιαίο Πρωτάθλημα</strong> με 4 ρομποτικούς αντιπάλους!</li>
+      </ul>
+    </section>
+
+    <!-- Arcade -->
+    <section class="card manual-card" id="arcade">
+      <h2>🕹️ 4. Arcade, Κόντρες &amp; Turbo Fever</h2>
+      <table class="manual-table">
+        <tr><th>Παιχνίδι</th><th>Τι κάνει</th></tr>
+        <tr><td><strong>⏱️ Αγώνας Ταχύτητας (60")</strong></td><td>Όσες πιο πολλές σωστές ερωτήσεις προλαβαίνεις σε 1 λεπτό!</td></tr>
+        <tr><td><strong>👾 Boss Fight: Robo-Rex</strong></td><td>Κάθε σωστή απάντηση κόβει ζωή από το Boss (προσοχή στις δικές σου!).</td></tr>
+        <tr><td><strong>🔤 Μάχη Λέξεων</strong></td><td>Γρήγορα συνώνυμα &amp; αντώνυμα (90").</td></tr>
+        <tr><td><strong>🧠 Γρίφος της Ημέρας</strong></td><td>1 έξυπνη μαθηματική σπαζοκεφαλιά κάθε μέρα (+60🪙 +1💎).</td></tr>
+        <tr><td><strong>📚 Πρωτάθλημα Λέξεων</strong></td><td><strong>12 Άθλοι</strong> (72 εξεταστικές λέξεις) με κάρτες ορισμών (+10 π.) &amp; κουίζ.</td></tr>
+        <tr><td><strong>👨‍👦 Γονέας vs Ακαδημάκος</strong></td><td>2 παίκτες στο ίδιο κινητό/tablet, 10 ερωτήσεις εναλλάξ!</td></tr>
+        <tr><td><strong>⚔️ Κόντρα με Φίλο!</strong></td><td>Παίζετε τις <strong>ίδιες 10 ερωτήσεις</strong> μέσω link (<code>?battle=...</code>) στο Viber/WhatsApp — <strong>χωρίς</strong> chat &amp; χωρίς emails!</td></tr>
+        <tr><td><strong>✨ Άπειρη Ερώτηση (AI)</strong></td><td>Παραγωγή νέων ερωτήσεων με Gemini AI *(ενεργό μόνο όταν το επιτρέψει ο γονέας)*.</td></tr>
+      </table>
+      <div class="tip-box">
+        🔥 <strong>TURBO FEVER x2:</strong> Στις 3+ σωστές στη σειρά, η οθόνη ανάβει με neon glow και δίνει μπόνους XP &amp; νομίσματα!
+      </div>
+    </section>
+
+    <!-- Parent Guide -->
+    <section class="card manual-card" id="parent">
+      <h2>👨‍👩‍👦 5. Οδηγός Πύλης Γονέα (<code>parent.html</code>)</h2>
+      <p>Εντελώς ξεχωριστή σελίδα — το παιδί δεν έχει πρόσβαση στις ρυθμίσεις ανταμοιβών ή στον μηδενισμό!</p>
+      <ul>
+        <li><strong>Αναφορά Διαγνωστικού Εκκίνησης:</strong> Το πρώτο σκορ ανά δεξιότητα.</li>
+        <li><strong>Σύνοψη &amp; Σχόλια Coach:</strong> Δείχνει 🟢 δυνατά σημεία, 🔴 ενδείξεις έλλειψης, 🟠 γρήγορα λάθη (<code>≤6"</code>) και <strong>μέσο χρόνο/ερώτηση</strong> *(οι γύροι γονέα στο VS mode και ο Αγώνας 60" εξαιρούνται ώστε να είναι δίκαια τα στατιστικά!)*.</li>
+        <li><strong>Ιστορικό Προσομοιώσεων:</strong> Neon γράφημα με την εξέλιξη βαθμών (<code>/100</code>).</li>
+        <li><strong>Δύο Στόχοι, Δύο Βραβεία:</strong> Επεξεργασία ονόματος, μικρού στόχου (7 ημέρες σερί) &amp; μεγάλου στόχου (XP).</li>
+        <li><strong>Αιτήματα Κουπονιών:</strong> <strong>✅ Έγκριση</strong> ή <strong>↩️ Απόρριψη</strong> (με <em>atomic</em> επιστροφή νομισμάτων μία φορά!).</li>
+        <li><strong>Δώρα &amp; Reset:</strong> Αποστολή <strong>+1 Ασπίδας</strong> ή <strong>+50 Νομισμάτων</strong> (με atomic <code>increment</code>) &amp; πλήρης μηδενισμός προόδου με <code>resetVersion</code>.</li>
+      </ul>
+    </section>
+
+    <!-- Weekly Plan -->
+    <section class="card manual-card" id="plan">
+      <h2>🗓️ 6. Προτεινόμενο Εβδομαδιαίο Πλάνο (χωρίς άγχος!)</h2>
+      <table class="manual-table">
+        <tr><th>Πότε</th><th>Τι κάνει (~10–15 λεπτά)</th></tr>
+        <tr><td><strong>Καθημερινά (Δευτ.–Παρ.)</strong></td><td>1 «Συμβουλή Coach» ή «Ημερήσια Αποστολή» + 1 κάρτα <strong>Pit Stop</strong> (ανοίγει το Mystery Chest!).</td></tr>
+        <tr><td><strong>1–2 φορές/εβδομάδα</strong></td><td>1 Άθλος στο <strong>Πρωτάθλημα Λέξεων</strong> ή <strong>Ρεβάνς</strong> στα παλιά λάθη.</td></tr>
+        <tr><td><strong>Σαββατοκύριακο</strong></td><td>Fun mode: <strong>Γονέας vs Ακαδημάκος</strong> ή <strong>Κόντρα με Φίλο</strong>!</td></tr>
+        <tr><td><strong>Κάθε 1–2 εβδομάδες</strong></td><td>1 <strong>Πλήρης Προσομοίωση</strong> (40 ερ., ήρεμα, χωρίς άγχος για το σκορ).</td></tr>
+      </table>
+    </section>
+
+    <!-- FAQ -->
+    <section class="card manual-card" id="faq">
+      <h2>❓ 7. Συχνές Ερωτήσεις, AI &amp; Ασφάλεια</h2>
+      <ul>
+        <li><strong>Γιατί είναι απενεργοποιημένο το AI;</strong> Για λόγους συμμόρφωσης με τους ηλικιακούς όρους του Gemini API, τα AI endpoints (<code>robo-turbo</code> &amp; <code>generate-question</code>) είναι <strong>ασφαλώς κλειστά</strong> από προεπιλογή (<code>ALLOW_AI_FEATURES = false</code> στο Netlify). Όλο το υπόλοιπο υλικό (154 ερωτήσεις, 16 Pit Stop, 72 λέξεις, όλα τα παιχνίδια) λειτουργεί <strong>100% κανονικά χωρίς AI!</strong></li>
+        <li><strong>Είναι ασφαλές το link «Κόντρα με Φίλο»;</strong> Ναι — περιέχει <strong>μόνο</strong> ψευδώνυμο, IDs των 10 ερωτήσεων, σκορ και χρόνο. Κανένα email, UID ή προσωπικό στοιχείο.</li>
+        <li><strong>Πού βρίσκονται τα Firestore Rules;</strong> Το αρχείο <code>firestore.rules</code> υπάρχει μέσα στο repo — θυμήσου να το κάνεις Publish στο Firebase Console (απαιτεί <code>email_verified == true</code> για τον λογαριασμό γονέα).</li>
+        <li><strong>Δεν βλέπω μια νέα αλλαγή:</strong> Κάνε hard refresh (<code>Ctrl+F5</code> στον υπολογιστή ή κλείσε/ξαναάνοιξε την εφαρμογή στο κινητό).</li>
+      </ul>
+    </section>
+  </div>
+</body>
+</html>
