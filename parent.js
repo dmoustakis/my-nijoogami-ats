@@ -3,6 +3,7 @@
   const DATA = window.APP_DATA;
   const root = document.getElementById('parentRoot');
   const logoutBtn = document.getElementById('parentLogoutBtn');
+  const passBtn = document.getElementById('parentPassBtn');
   let currentUser = null;
   let children = [];
   let activeChildIdx = 0;
@@ -79,6 +80,7 @@
 
   function renderLogin(errMsg = '') {
     logoutBtn.style.display = 'none';
+    if (passBtn) passBtn.style.display = 'none';
     root.innerHTML = `
       <section class="card" style="max-width:460px;margin:24px auto">
         <h2 style="margin-top:0;text-align:center">🔐 Λογαριασμός Γονέα</h2>
@@ -128,6 +130,7 @@
 
   function renderNoChildren() {
     logoutBtn.style.display = 'inline-flex';
+    if (passBtn) passBtn.style.display = 'inline-flex';
     const needsVerify = currentUser && !currentUser.emailVerified;
     root.innerHTML = `
       ${needsVerify ? `
@@ -172,6 +175,7 @@
 
   function renderDashboard() {
     logoutBtn.style.display = 'inline-flex';
+    if (passBtn) passBtn.style.display = 'inline-flex';
     if (!children.length) return renderNoChildren();
     if (activeChildIdx >= children.length) activeChildIdx = 0;
     const child = children[activeChildIdx];
@@ -482,6 +486,17 @@
     await window.CLOUD.signOut();
     showToast('Αποσυνδέθηκες.');
   };
+  if (passBtn) {
+    passBtn.onclick = async () => {
+      if (!currentUser || !currentUser.email) return;
+      try {
+        await window.CLOUD.resetPassword(currentUser.email);
+        showToast('📩 Στάλθηκε email αλλαγής κωδικού!');
+      } catch (err) {
+        showToast(err.message || 'Σφάλμα αποστολής');
+      }
+    };
+  }
 
   if (!window.CLOUD || !window.CLOUD.isAvailable()) {
     root.innerHTML = `<section class="card" style="text-align:center">📡 Δεν υπάρχει σύνδεση στο Firebase Cloud. Έλεγξε το internet σου.</section>`;

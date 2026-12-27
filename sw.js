@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'nijoogami-ats-';
-const CACHE = `${CACHE_PREFIX}v18`;
+const CACHE = `${CACHE_PREFIX}v19`;
 const ASSETS = [
   './',
   './index.html',
@@ -37,22 +37,28 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = e.request.url;
-  // Never intercept external APIs or serverless functions
   if (
     !url.startsWith(self.location.origin) ||
     url.includes('/.netlify/functions/')
   ) {
     return;
   }
+  // Network-first for HTML/JS/CSS so new deploys show up immediately, falling back to cache offline
   e.respondWith(
-    caches.match(e.request).then((hit) => {
-      if (hit) return hit;
-      return fetch(e.request).catch(() => {
-        if (e.request.mode === 'navigate') {
-          return caches.match('./index.html');
+    fetch(e.request)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
         }
-        return Response.error();
-      });
-    })
+        return res;
+      })
+      .catch(() =>
+        caches.match(e.request).then((hit) => {
+          if (hit) return hit;
+          if (e.request.mode === 'navigate') return caches.match('./index.html');
+          return Response.error();
+        })
+      )
   );
 });

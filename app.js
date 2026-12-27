@@ -2334,10 +2334,19 @@
         </div>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
           <button class="btn btn-cyan" id="syncNowBtn">💾 Αποθήκευση &amp; Sync</button>
+          <button class="btn btn-ghost" id="changePassBtn">🔑 Αλλαγή κωδικού</button>
           <button class="btn btn-ghost" id="logoutBtn">🚪 Αποσύνδεση</button>
           <button class="btn btn-lime" onclick="window.closeModal()">Κλείσιμο</button>
         </div>
       `);
+      document.getElementById('changePassBtn').onclick = async () => {
+        try {
+          await window.CLOUD.resetPassword(cloudUser.email);
+          showToast('📩 Στάλθηκε email αλλαγής κωδικού στο email σου!');
+        } catch (err) {
+          showToast(err.message || 'Σφάλμα αποστολής');
+        }
+      };
       document.getElementById('syncNowBtn').onclick = async () => {
         try {
           state.parentEmail = document.getElementById('childParentEmail').value.trim().toLowerCase();
