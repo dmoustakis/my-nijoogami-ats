@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      // Owner (child) can read & write their own document.
+      // Linked parent can read & update ONLY if their email is verified and matches parentEmail.
+      allow read: if request.auth != null && (
+        request.auth.uid == userId ||
+        (request.auth.token.email_verified == true &&
+         resource.data.parentEmail != null &&
+         resource.data.parentEmail == request.auth.token.email)
+      );
+
+      allow create: if request.auth != null && request.auth.uid == userId;
+
+      allow update: if request.auth != null && (
+        request.auth.uid == userId ||
+        (request.auth.token.email_verified == true &&
+         resource.data.parentEmail != null &&
+         resource.data.parentEmail == request.auth.token.email)
+      );
+
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

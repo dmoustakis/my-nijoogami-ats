@@ -967,8 +967,50 @@ body::before {
   .hero-info h1 { justify-content: center; }
   .streak-dots { gap: 4px; }
   .s-dot { font-size: 0.65rem; padding: 5px 2px; }
-  .nav-btn { font-size: 1.1rem; }
-  .nav-btn small { font-size: 0.6rem; }
+  .nav-btn { font-size: 1.08rem; padding: 6px 1px; }
+  .nav-btn small { font-size: 0.64rem; letter-spacing: -0.2px; }
+}
+
+/* True Exam Mode question palette */
+.exam-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.ep-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 22, 46, 0.85);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ep-dot.answered {
+  background: rgba(34, 211, 238, 0.22);
+  border-color: var(--cyan);
+  color: #cffafe;
+}
+.ep-dot.current {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.4);
+  color: #fff;
+}
+.choice-btn.selected-exam {
+  background: rgba(34, 211, 238, 0.22);
+  border-color: var(--cyan);
+  color: #e0f2fe;
+}
+[role="button"]:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

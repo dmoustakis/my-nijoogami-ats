@@ -36,11 +36,9 @@ async function verifyFirebaseUser(authHeader) {
 }
 
 exports.handler = async (event) => {
-  const origin = (event.headers && (event.headers.origin || event.headers.Origin)) || '';
-  const allowOrigin = origin === ALLOWED_ORIGIN ? ALLOWED_ORIGIN : ALLOWED_ORIGIN;
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',

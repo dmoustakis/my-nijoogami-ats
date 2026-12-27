@@ -115,9 +115,42 @@
     async saveChildProgress(childUid, stateObj) {
       return this.patchChildFields(childUid, stateObj);
     },
-    scheduleSave(uid, stateObj) {
+    // Atomic increment helper for gifting coins/shields without clobbering concurrent child progress
+    async incrementChildField(childUid, field, amount) {
+      if (!ready || !db || !childUid || !field) return;
+      const fv = window.firebase.firestore.FieldValue;
+      await db.collection('users').doc(childUid).update({
+        [field]: fv.increment(amount),
+        updatedAt: Date.now(),
+      });
+    },
+    // Atomic transaction for coupon approval / rejection (prevents double-refunds & lost coins!)
+    async resolveCouponRequest(childUid, reqId, decision) {
+      if (!ready || !db || !childUid || !reqId) return { ok: false, reason: 'unavailable' };
+      const ref = db.collection('users').doc(childUid);
+      return db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return { ok: false, reason: 'missing' };
+        const data = snap.data() || {};
+        const reqs = Array.isArray(data.couponRequests) ? data.couponRequests.slice() : [];
+        const idx = reqs.findIndex((r) => r && r.id === reqId);
+        if (idx === -1) return { ok: false, reason: 'not_found' };
+        if (reqs[idx].status !== 'pending') return { ok: false, reason: 'already_resolved' };
+        const nextStatus = decision === 'approved' ? 'approved' : 'rejected';
+        const refund = nextStatus === 'rejected' ? Math.max(0, Number(reqs[idx].price) || 0) : 0;
+        reqs[idx] = { ...reqs[idx], status: nextStatus };
+        const patch = { couponRequests: reqs, updatedAt: Date.now() };
+        if (refund > 0) {
+          patch.coins = (Number(data.coins) || 0) + refund;
+        }
+        tx.update(ref, patch);
+        return { ok: true, status: nextStatus, refund, updatedReqs: reqs };
+      });
+    },
+    scheduleSave(uid, stateObj, onStatus) {
       if (!ready || !db || !uid) return;
       clearTimeout(saveTimer);
+      if (onStatus) onStatus('pending');
       saveTimer = setTimeout(async () => {
         try {
           await db.collection('users').doc(uid).set(
@@ -127,8 +160,10 @@
             },
             { merge: true }
           );
+          if (onStatus) onStatus('synced');
         } catch (err) {
           console.warn('Cloud save failed:', err);
+          if (onStatus) onStatus('error');
         }
       }, 1100);
     },

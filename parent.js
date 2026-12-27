@@ -121,11 +121,11 @@
         <div style="font-size:2.6rem">🔗</div>
         <h2 style="margin:6px 0">Δεν έχει συνδεθεί ακόμα παιδί</h2>
         <p style="color:#cbd5e1;font-size:0.9rem;line-height:1.55">
-          Είσαι συνδεδεμένος ως <strong>${currentUser.email}</strong>.<br/><br/>
+          Είσαι συνδεδεμένος ως <strong>${esc(currentUser.email)}</strong>.<br/><br/>
           Για να δεις εδώ live την πρόοδο του γιου σου:<br/>
           1. Άνοιξε την εφαρμογή του παιδιού (<a href="index.html" style="color:#22d3ee">index.html</a>)<br/>
           2. Πάτα το εικονίδιο <strong>☁️ / ✅</strong> πάνω δεξιά<br/>
-          3. Στο πεδίο <strong>«Email Γονέα»</strong> γράψε: <strong style="color:#a3e635">${currentUser.email}</strong><br/>
+          3. Στο πεδίο <strong>«Email Γονέα»</strong> γράψε: <strong style="color:#a3e635">${esc(currentUser.email)}</strong><br/>
           4. Πάτα <strong>«💾 Αποθήκευση &amp; Sync»</strong> και μετά «🔄 Ανανέωση» εδώ!
         </p>
         <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px">
@@ -174,7 +174,7 @@
         <div class="tabs">
           ${children.map((c, i) => `
             <button class="tab-btn ${i === activeChildIdx ? 'active' : ''}" data-cidx="${i}">
-              👤 ${c.playerName || 'Παιδί ' + (i + 1)}
+              👤 ${esc(c.playerName || 'Παιδί ' + (i + 1))}
             </button>
           `).join('')}
         </div>
@@ -213,13 +213,13 @@
 
       <section class="card goal-card">
         <div class="goal-head">
-          <div class="goal-title">🔥 Μικρός Στόχος: ${st.realReward || '4 ώρες στον υπολογιστή!'}</div>
+          <div class="goal-title">🔥 Μικρός Στόχος: ${esc(st.realReward || '4 ώρες στον υπολογιστή!')}</div>
           <span class="ac-badge" style="color:${streak >= 7 ? '#a3e635' : '#fde68a'}">
             ${streak >= 7 ? '✅ Κερδήθηκε!' : `${streak} / 7 ημέρες`}
           </span>
         </div>
         <div style="font-size:0.84rem;color:#cbd5e1;margin-bottom:8px">
-          🏆 Μεγάλος Στόχος: <strong>${st.bigGoalTitle || 'Μεγάλο Βραβείο'}</strong> (${st.xp || 0} / ${st.bigGoalXp || 2000} XP)
+          🏆 Μεγάλος Στόχος: <strong>${esc(st.bigGoalTitle || 'Μεγάλο Βραβείο')}</strong> (${Number(st.xp) || 0} / ${Number(st.bigGoalXp) || 2000} XP)
         </div>
         <div style="font-size:0.82rem;color:#94a3b8">
           Ασπίδες Streak: <strong>${st.shields || 0}</strong> • Νομίσματα: <strong>${st.coins || 0}</strong> • Διαμάντια: <strong>${st.gems || 0}</strong> • Ρεβάνς: <strong>${revengeCount}</strong> • Άθλοι Λέξεων: <strong>${(st.vocabDone || []).length}/12</strong>
@@ -355,29 +355,58 @@
         '✅ Αποθηκεύτηκαν οι 2 στόχοι στο Cloud!'
       );
 
-    document.getElementById('giftShieldBtn').onclick = () =>
-      saveChildPatch({ shields: (child.shields || 0) + 1 }, '🛡️ Στάλθηκε +1 Ασπίδα Streak!');
+    document.getElementById('giftShieldBtn').onclick = async () => {
+      try {
+        await window.CLOUD.incrementChildField(targetUid, 'shields', 1);
+        children[activeChildIdx] = { ...child, shields: (child.shields || 0) + 1, updatedAt: Date.now() };
+        showToast('🛡️ Στάλθηκε +1 Ασπίδα Streak (atomic)!');
+        renderDashboard();
+      } catch (err) {
+        showToast(err.message || 'Σφάλμα αποστολής');
+      }
+    };
 
-    document.getElementById('giftCoinsBtn').onclick = () =>
-      saveChildPatch({ coins: (child.coins || 0) + 50 }, '🪙 Στάλθηκαν +50 νομίσματα!');
+    document.getElementById('giftCoinsBtn').onclick = async () => {
+      try {
+        await window.CLOUD.incrementChildField(targetUid, 'coins', 50);
+        children[activeChildIdx] = { ...child, coins: (child.coins || 0) + 50, updatedAt: Date.now() };
+        showToast('🪙 Στάλθηκαν +50 νομίσματα (atomic)!');
+        renderDashboard();
+      } catch (err) {
+        showToast(err.message || 'Σφάλμα αποστολής');
+      }
+    };
 
     root.querySelectorAll('[data-app-req]').forEach((b) => {
-      b.onclick = () => {
-        const reqs = (child.couponRequests || []).map((r) =>
-          r.id === b.dataset.appReq ? { ...r, status: 'approved' } : r
-        );
-        saveChildPatch({ couponRequests: reqs }, '✅ Το κουπόνι εγκρίθηκε!');
+      b.onclick = async () => {
+        try {
+          const res = await window.CLOUD.resolveCouponRequest(targetUid, b.dataset.appReq, 'approved');
+          if (!res.ok) return showToast('Το αίτημα έχει ήδη διεκπεραιωθεί.');
+          children[activeChildIdx] = { ...child, couponRequests: res.updatedReqs, updatedAt: Date.now() };
+          showToast('✅ Το κουπόνι εγκρίθηκε!');
+          renderDashboard();
+        } catch (err) {
+          showToast(err.message || 'Σφάλμα έγκρισης');
+        }
       };
     });
 
     root.querySelectorAll('[data-rej-req]').forEach((b) => {
-      b.onclick = () => {
-        const req = (child.couponRequests || []).find((r) => r.id === b.dataset.rejReq);
-        const refund = req ? (req.price || 0) : 0;
-        const reqs = (child.couponRequests || []).map((r) =>
-          r.id === b.dataset.rejReq ? { ...r, status: 'rejected' } : r
-        );
-        saveChildPatch({ couponRequests: reqs, coins: (child.coins || 0) + refund }, `↩️ Απορρίφθηκε (επιστροφή ${refund}🪙).`);
+      b.onclick = async () => {
+        try {
+          const res = await window.CLOUD.resolveCouponRequest(targetUid, b.dataset.rejReq, 'rejected');
+          if (!res.ok) return showToast('Το αίτημα έχει ήδη διεκπεραιωθεί.');
+          children[activeChildIdx] = {
+            ...child,
+            couponRequests: res.updatedReqs,
+            coins: (child.coins || 0) + res.refund,
+            updatedAt: Date.now(),
+          };
+          showToast(`↩️ Απορρίφθηκε (atomic επιστροφή ${res.refund}🪙).`);
+          renderDashboard();
+        } catch (err) {
+          showToast(err.message || 'Σφάλμα απόρριψης');
+        }
       };
     });
 
