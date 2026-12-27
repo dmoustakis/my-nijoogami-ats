@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'nijoogami-ats-';
-const CACHE = `${CACHE_PREFIX}v14`;
+const CACHE = `${CACHE_PREFIX}v15`;
 const ASSETS = [
   './',
   './index.html',
